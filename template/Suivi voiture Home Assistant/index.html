@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suivi voiture Home Assistant</title>
+<meta name="claude:search" content="Tutoriel pas à pas en français pour suivre la position de ses voitures dans Home Assistant grâce à la connexion Bluetooth du téléphone. Couvre l'app compagnon, les personnes, les entrées texte pour l'adresse MAC, le fichier template.yaml, la carte et le dépannage. Page de guide avec schéma, étapes numérotées et blocs de code à copier.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: guide technique clair et posé, comme une fiche pratique bien éditée
+   IDEA: une fiche de montage — étapes numérotées le long d'une ligne, code prêt à copier
+   PICTURE: schéma du trajet du signal : voiture → téléphone → Home Assistant → carte
+   COLOUR and TYPE: blanc, encre #121212, rouge #e3120b en repère, ardoise #2e6f8e, panneaux #e3ecf0 ; Source Serif 4 + Inter
+   LAYOUT: onglet rouge, titre pleine largeur, schéma, puis étapes séparées par des filets */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e9eef1);--mute:light-dark(#55606a,#9fb0ba);--red:light-dark(#e3120b,#ff5a4e);--slate:light-dark(#2e6f8e,#7fc0dd);--panel:light-dark(#e3ecf0,#182730);--rule:light-dark(#d5dde2,#2a3a44);--code:light-dark(#f4f7f9,#0b1216)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1000px;margin:0 auto}
+h1,h2{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
+h2{font-size:clamp(24px,3vw,32px)}h3{font-size:17px;margin:22px 0 6px}
+p,li{max-width:70ch}a{color:var(--slate)}code{font:14px "JetBrains Mono",monospace;overflow-wrap:anywhere;background:var(--panel);padding:1px 5px;border-radius:4px}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding-bottom:0}.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:13px;padding:4px 10px;margin-bottom:18px}
+h1{font-size:clamp(32px,5vw,50px);max-width:20ch}.lede{font-size:18px;color:var(--mute);margin:14px 0 0}
+.fig{position:relative;margin-top:28px;background:var(--panel);border-radius:6px;padding:18px}
+.fig svg{display:block;width:100%;height:auto}
+.fig text{font:600 15px Inter,sans-serif;fill:var(--ink)}.fig .s{font:400 13px Inter,sans-serif;fill:var(--mute)}
+.toc{display:flex;gap:6px 18px;flex-wrap:wrap;margin-top:22px;padding:12px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);font-size:15px}
+.toc a{text-decoration:none;color:var(--ink);white-space:nowrap}.toc a:hover{color:var(--red)}
+@media(min-width:900px){.toc{position:sticky;top:0;background:var(--bg);z-index:2}}
+</style>
+<header class="band top"><div class="wrap">
+  <span class="tab">Home Assistant</span>
+  <h1>Suivre ses voitures grâce au Bluetooth du téléphone</h1>
+  <p class="lede">Quand un téléphone se connecte au Bluetooth d'une voiture, Home Assistant sait qui conduit et place la voiture sur la carte à la position de ce téléphone. Quand le Bluetooth se coupe, la voiture garde sa dernière position, c'est-à-dire l'endroit où elle est garée.</p>
+  <div class="fig">
+    <svg viewBox="0 0 900 230" role="img" aria-label="Schéma : la voiture se connecte en Bluetooth au téléphone, l'app compagnon envoie l'info et la position à Home Assistant, qui affiche la voiture sur la carte">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--slate)"/></marker></defs>
+      <g fill="none" stroke="var(--slate)" stroke-width="2.5" marker-end="url(#ar)">
+        <path d="M185 110H255" stroke-dasharray="6 6"/><path d="M405 110H475"/><path d="M645 110H715"/>
+      </g>
+      <!-- voiture -->
+      <g transform="translate(20 60)">
+        <ellipse cx="80" cy="102" rx="78" ry="7" fill="var(--rule)"/>
+        <path d="M10 70Q10 52 30 48L52 22Q60 14 76 14H108Q122 14 130 26L144 48Q158 52 158 70V86H10Z" fill="var(--red)"/>
+        <path d="M58 26H76V48H44ZM84 26H106Q114 26 120 36L128 48H84Z" fill="var(--bg)" opacity=".85"/>
+        <circle cx="42" cy="88" r="14" fill="var(--ink)"/><circle cx="126" cy="88" r="14" fill="var(--ink)"/>
+        <circle cx="42" cy="88" r="5" fill="var(--panel)"/><circle cx="126" cy="88" r="5" fill="var(--panel)"/>
+      </g>
+      <text x="100" y="200" text-anchor="middle">Voiture</text><text class="s" x="100" y="220" text-anchor="middle">adresse MAC Bluetooth</text>
+      <!-- téléphone -->
+      <g transform="translate(298 42)">
+        <rect x="0" y="0" width="64" height="118" rx="12" fill="var(--ink)"/><rect x="6" y="12" width="52" height="88" rx="4" fill="var(--bg)"/>
+        <path d="M24 44l16 14-8 7V31l8 7-16 14" fill="none" stroke="var(--slate)" stroke-width="3" stroke-linejoin="round"/>
+      </g>
+      <text x="330" y="200" text-anchor="middle">Téléphone</text><text class="s" x="330" y="220" text-anchor="middle">app compagnon + GPS</text>
+      <!-- HA -->
+      <g transform="translate(510 40)">
+        <path d="M60 4L116 50V118H4V50Z" fill="var(--slate)"/><path d="M60 4L116 50V58L60 12L4 58V50Z" fill="var(--ink)" opacity=".25"/>
+        <circle cx="60" cy="76" r="9" fill="var(--bg)"/><path d="M60 85V112M60 96L44 82M60 100L76 86" stroke="var(--bg)" stroke-width="4" fill="none"/>
+      </g>
+      <text x="570" y="200" text-anchor="middle">Home Assistant</text><text class="s" x="570" y="220" text-anchor="middle">binary_sensor.voiture_1</text>
+      <!-- carte -->
+      <g transform="translate(745 42)">
+        <rect width="130" height="118" rx="8" fill="var(--bg)"/><path d="M0 40Q50 30 70 70T130 80M30 0Q40 60 20 118" stroke="var(--rule)" stroke-width="6" fill="none"/>
+        <path d="M72 30a18 18 0 0 1 18 18c0 14-18 34-18 34s-18-20-18-34a18 18 0 0 1 18-18z" fill="var(--red)"/><circle cx="72" cy="48" r="6" fill="var(--bg)"/>
+      </g>
+      <text x="810" y="200" text-anchor="middle">Carte</text><text class="s" x="810" y="220" text-anchor="middle">position de la voiture</text>
+    </svg>
+  </div>
+  <nav class="toc" aria-label="Sommaire">
+    <a href="#prerequis">Prérequis</a><a href="#etape1">1. App compagnon</a><a href="#etape2">2. Personnes</a><a href="#etape3">3. Adresses MAC</a><a href="#etape4">4. Entrées texte</a><a href="#generateur">Générateur</a><a href="#etape5">5. template.yaml</a><a href="#etape6">6. Recharger et tester</a><a href="#etape7">7. Carte</a><a href="#depannage">Dépannage</a>
+  </nav>
+</div></header>
+
+<style>
+.step{border-bottom:1px solid var(--rule)}.step .wrap{display:grid;grid-template-columns:64px minmax(0,1fr);gap:0 20px}
+.num{font:600 40px/1 "Source Serif 4",serif;color:var(--red)}
+@media(max-width:600px){.step .wrap{grid-template-columns:minmax(0,1fr)}.num{font-size:30px;margin-bottom:6px}}
+.note{background:var(--panel);border-left:4px solid var(--slate);padding:12px 16px;margin:16px 0;border-radius:0 6px 6px 0}
+.warn{border-left-color:var(--red)}
+.codebox{position:relative;margin:14px 0}
+.codebox pre{background:var(--code);border:1px solid var(--rule);border-radius:6px;padding:16px;margin:0;font:13.5px/1.55 "JetBrains Mono",monospace}
+.copy{position:absolute;top:8px;right:8px;font:600 13px Inter,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-radius:5px;padding:6px 12px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:3px solid var(--slate)}.copy.ok{background:var(--slate);color:#fff;border-color:var(--slate)}
+.file{font-size:13px;color:var(--mute);margin:18px 0 -6px}
+ol.sub li{margin:6px 0}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:15px}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--rule);vertical-align:top}th{font-weight:600}
+td code{white-space:nowrap}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+</style>
+
+<section class="band step" id="prerequis"><div class="wrap"><div class="num">·</div><div>
+  <h2>Prérequis</h2>
+  <ul>
+    <li>Home Assistant à jour, avec accès au dossier <code>config</code> (via l'add-on <em>File editor</em> ou <em>Studio Code Server</em>).</li>
+    <li>L'<strong>app compagnon Home Assistant</strong> installée sur chaque téléphone Android à suivre.</li>
+    <li>Chaque voiture appairée en Bluetooth avec les téléphones.</li>
+    <li>Les images des voitures dans <code>config/www/images/voiture/</code> (elles sont servies sous <code>/local/images/voiture/</code>).</li>
+  </ul>
+  <div class="note">Le capteur « Connexion Bluetooth » existe uniquement sur Android. Sur iPhone, l'app compagnon ne fournit pas la liste des appareils Bluetooth connectés.</div>
+</div></div></section>
+
+<section class="band step" id="etape1"><div class="wrap"><div class="num">1</div><div>
+  <h2>Activer le capteur Bluetooth dans l'app compagnon</h2>
+  <p>Sur chaque téléphone :</p>
+  <ol class="sub">
+    <li>Ouvre l'app Home Assistant → <strong>Paramètres</strong> → <strong>App compagnon</strong> → <strong>Gérer les capteurs</strong>.</li>
+    <li>Active <strong>Connexion Bluetooth</strong> (il est désactivé par défaut) et accepte la permission demandée.</li>
+    <li>Vérifie que la <strong>localisation en arrière-plan</strong> est autorisée, pour que la position GPS remonte même écran éteint.</li>
+  </ol>
+  <p>Le téléphone crée deux entités qui portent le même nom de base, par exemple :</p>
+  <ul>
+    <li><code>device_tracker.pixel_8</code> pour la position ;</li>
+    <li><code>sensor.pixel_8_bluetooth_connection</code> pour le Bluetooth.</li>
+  </ul>
+  <div class="note warn"><strong>Important :</strong> le code retrouve le capteur Bluetooth à partir du nom du tracker. Si tu renommes l'une de ces deux entités, renomme l'autre de la même façon, sinon le téléphone sera ignoré.</div>
+</div></div></section>
+
+<section class="band step" id="etape2"><div class="wrap"><div class="num">2</div><div>
+  <h2>Associer chaque téléphone à une personne</h2>
+  <ol class="sub">
+    <li>Va dans <strong>Paramètres</strong> → <strong>Personnes</strong>.</li>
+    <li>Ouvre la personne (par exemple <code>person.prenom</code>) et, dans <strong>Suivre l'appareil</strong>, sélectionne le <code>device_tracker</code> de son téléphone.</li>
+    <li>Fais de même pour chaque autre conducteur.</li>
+  </ol>
+  <p>Toutes les personnes de Home Assistant sont vérifiées automatiquement. Quand tu changes de téléphone, il suffit de refaire cette association : le YAML ne change pas.</p>
+</div></div></section>
+
+<section class="band step" id="etape3"><div class="wrap"><div class="num">3</div><div>
+  <h2>Trouver l'adresse MAC de chaque voiture</h2>
+  <ol class="sub">
+    <li>Connecte ton téléphone au Bluetooth de la voiture (moteur allumé).</li>
+    <li>Dans Home Assistant, va dans <strong>Outils de développement</strong> → <strong>États</strong>.</li>
+    <li>Cherche <code>sensor.xxx_bluetooth_connection</code> et regarde l'attribut <code>connected_paired_devices</code>.</li>
+    <li>Repère la ligne de la voiture, de la forme <code>AA:BB:CC:DD:EE:FF (Nom de la voiture)</code>, et note l'adresse.</li>
+  </ol>
+</div></div></section>
+
+<section class="band step" id="etape4"><div class="wrap"><div class="num">4</div><div>
+  <h2>Créer une entrée texte par voiture</h2>
+  <p>L'adresse MAC est stockée dans une entrée : tu pourras la changer depuis l'interface. Va dans <strong>Paramètres</strong> → <strong>Appareils et services</strong> → <strong>Entrées</strong> → <strong>Créer une entrée</strong> → <strong>Texte</strong>.</p>
+  <table class="stack">
+    <thead><tr><th>Nom de l'entrée</th><th>Entité créée</th><th>Valeur</th></tr></thead>
+    <tbody>
+      <tr><td>MAC voiture 1</td><td><code>input_text.mac_voiture_1</code></td><td><code>AA:BB:CC:DD:EE:FF</code> (adresse de ta voiture 1)</td></tr>
+      <tr><td>MAC voiture 2</td><td><code>input_text.mac_voiture_2</code></td><td><code>11:22:33:44:55:66</code> (adresse de ta voiture 2)</td></tr>
+    </tbody>
+  </table>
+  <p>Après la création, ouvre chaque entrée et saisis l'adresse MAC dans le champ de valeur, par exemple depuis une carte du tableau de bord ou l'onglet <strong>États</strong>. Majuscules ou minuscules, peu importe.</p>
+  <div class="note">Si une entrée est vide, la voiture correspondante reste simplement « non connectée » : rien ne plante.</div>
+</div></div></section>
+
+<style>
+.gen{background:var(--panel)}.gen .wrap{display:block}
+.gtop{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:end;margin:18px 0}
+.gen label{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:600}
+.gen input{font:16px Inter,sans-serif;padding:10px 12px;min-height:44px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
+.gen input:focus-visible,.stepper button:focus-visible{outline:3px solid var(--slate);outline-offset:1px}
+.stepper{display:flex;align-items:center;gap:6px}.stepper input{width:70px;text-align:center}
+.stepper button{width:44px;height:44px;font:600 20px Inter,sans-serif;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}
+#g-cars{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.car{border:1px solid var(--rule);border-radius:8px;background:var(--bg);padding:12px 14px 14px;margin:0;display:grid;gap:10px}
+.car legend{font:600 15px "Source Serif 4",serif;color:var(--red);padding:0 4px}
+.gen h3{margin-top:28px}.gen td{font:13.5px "JetBrains Mono",monospace;white-space:nowrap}
+</style>
+<section class="band step gen" id="generateur"><div class="wrap">
+  <h2>Générateur de code</h2>
+  <p>Indique le nombre de voitures et remplis les champs : le code des étapes 4, 5 et 7 se crée tout seul avec les bons noms. Ce que tu saisis reste dans ton navigateur.</p>
+  <div class="gtop">
+    <label>Nombre de voitures
+      <span class="stepper"><button type="button" id="g-minus" aria-label="Une voiture de moins">−</button><input type="number" id="g-n" min="1" max="10" value="2" inputmode="numeric"><button type="button" id="g-plus" aria-label="Une voiture de plus">+</button></span>
+    </label>
+    <label style="flex:1 1 240px">Personne prioritaire (facultatif)<input type="text" id="g-prio" placeholder="ex. benjamin pour person.benjamin" autocomplete="off" spellcheck="false"></label>
+  </div>
+  <div id="g-cars"></div>
+
+  <h3>Récapitulatif des entités</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Voiture</th><th>Entrée texte</th><th>Capteur créé</th><th>MAC</th></tr></thead>
+    <tbody id="g-ent"></tbody>
+  </table></div>
+
+  <h3>Entrées texte (étape 4)</h3>
+  <p>Deux méthodes au choix. Une seule suffit.</p>
+  <h3 style="font-size:15px">Méthode 1 : par l'interface web (recommandé)</h3>
+  <ol class="sub">
+    <li>Va dans <strong>Paramètres</strong> → <strong>Appareils et services</strong> → onglet <strong>Entrées</strong> → <strong>Créer une entrée</strong> → <strong>Texte</strong>.</li>
+    <li>Dans <strong>Nom</strong>, saisis exactement le nom indiqué ci-dessous (Home Assistant en déduit le nom de l'entité), puis clique sur <strong>Créer</strong>.</li>
+    <li>Clique sur l'entrée créée et saisis l'adresse MAC dans le champ de valeur, puis valide avec Entrée.</li>
+    <li>Recommence pour chaque voiture.</li>
+  </ol>
+  <div class="scroll"><table>
+    <thead><tr><th>Nom à saisir</th><th>Entité créée</th><th>Valeur à saisir</th></tr></thead>
+    <tbody id="g-ui"></tbody>
+  </table></div>
+  <div class="note">Avec cette méthode, la valeur est conservée après un redémarrage et tu peux la modifier à tout moment depuis l'interface. Vérifie après création que le nom de l'entité est bien celui du tableau. Sinon, renomme-la dans ses paramètres (icône ⚙).</div>
+  <h3 style="font-size:15px">Méthode 2 : en YAML</h3>
+  <p>À coller dans <code>configuration.yaml</code>, puis redémarre Home Assistant. Avec <code>initial</code>, la valeur est remise à celle-ci à chaque redémarrage, et elle ne peut pas être changée durablement depuis l'interface.</p>
+  <div class="codebox"><button class="copy" type="button">Copier</button><pre id="g-input"></pre></div>
+
+  <h3>template.yaml (étape 5)</h3>
+  <div class="codebox"><button class="copy" type="button">Copier</button><pre id="g-tpl"></pre></div>
+
+  <h3>Carte (étape 7)</h3>
+  <div class="codebox"><button class="copy" type="button">Copier</button><pre id="g-map"></pre></div>
+</div></section>
+
+<section class="band step" id="etape5"><div class="wrap"><div class="num">5</div><div>
+  <h2>Ajouter les capteurs dans template.yaml</h2>
+  <p>Si ce n'est pas déjà fait, déclare le fichier dans <code>configuration.yaml</code> :</p>
+  <p class="file">configuration.yaml</p>
+  <div class="codebox"><button class="copy" type="button">Copier</button><pre><code>template: !include template.yaml</code></pre></div>
+  <p>Puis colle ce contenu dans <code>template.yaml</code>. Si le fichier contient déjà d'autres templates, ajoute les deux voitures dans ta section <code>- binary_sensor:</code> existante.</p>
+  <div class="note">Dans ce code, remplace <code>voiture_1</code> et <code>voiture_2</code> par les noms de tes voitures (en minuscules, sans espace ni accent). Fais-le dans <code>name</code>, <code>unique_id</code>, l'image <code>picture</code> et le nom de l'entrée <code>input_text.mac_…</code>. Les noms d'entités des étapes suivantes changent de la même façon.</div>
+  <p class="file">template.yaml</p>
+  <div class="codebox"><button class="copy" type="button">Copier</button><pre id="tpl"></pre></div>
+  <h3>Comment ça marche</h3>
+  <ul>
+    <li><strong><code>connexion</code></strong> parcourt toutes les personnes, puis chaque tracker de ces personnes. Pour chaque tracker, il cherche l'adresse MAC dans le capteur Bluetooth du même nom. Il renvoie la personne connectée (ex. <code>person.prenom</code>), ou <code>-</code> si personne ne l'est.</li>
+    <li><strong>L'état</strong> vaut <em>activé</em> tant qu'un téléphone est connecté à la voiture.</li>
+    <li><strong><code>latitude</code> / <code>longitude</code></strong> suivent la personne connectée. Une fois déconnecté, la dernière position est conservée : c'est l'endroit où la voiture est garée.</li>
+    <li><strong><code>direction_url</code></strong> ouvre Google Maps avec l'itinéraire vers la voiture.</li>
+  </ul>
+  <h3>Ajouter une autre voiture</h3>
+  <p>Crée une nouvelle entrée texte (par ex. <code>input_text.mac_voiture_3</code>), puis recopie un bloc en changeant <code>name</code>, <code>unique_id</code>, <code>picture</code> et le nom de l'entrée sur la ligne <code>bt_mac_address</code>.</p>
+  <h3>Donner la priorité à une personne</h3>
+  <p>Les personnes sont vérifiées par ordre alphabétique. Pour qu'une personne passe toujours en premier quand deux téléphones sont connectés, remplace la ligne <code>personnes</code> par celle-ci, en mettant le bon nom à la place de <code>person.prenom</code> :</p>
+  <div class="codebox"><button class="copy" type="button">Copier</button><pre><code>{% set personnes = ['person.prenom'] + (states.person | map(attribute='entity_id') | reject('eq', 'person.prenom') | list) -%}</code></pre></div>
+</div></div></section>
+
+<section class="band step" id="etape6"><div class="wrap"><div class="num">6</div><div>
+  <h2>Recharger et tester</h2>
+  <ol class="sub">
+    <li><strong>Outils de développement</strong> → <strong>YAML</strong> → <strong>Vérifier la configuration</strong>.</li>
+    <li>Si tu viens d'ajouter la ligne <code>template: !include</code>, <strong>redémarre</strong> Home Assistant. Sinon, clique simplement sur <strong>Entités de modèle</strong> pour les recharger.</li>
+    <li>Pour tester le calcul, va dans <strong>Outils de développement</strong> → <strong>Modèle</strong> et colle ceci, téléphone connecté à la voiture :</li>
+  </ol>
+  <div class="codebox"><button class="copy" type="button">Copier</button><pre id="test"></pre></div>
+  <p>Le résultat doit afficher la personne connectée, par exemple <code>person.prenom</code>, ou <code>-</code> si aucun téléphone n'est connecté.</p>
+  <p>Les entités créées sont <code>binary_sensor.voiture_1</code> et <code>binary_sensor.voiture_2</code>.</p>
+</div></div></section>
+
+<section class="band step" id="etape7"><div class="wrap"><div class="num">7</div><div>
+  <h2>Afficher les voitures sur une carte</h2>
+  <p>Les capteurs ont des attributs <code>latitude</code> et <code>longitude</code> : la carte native les affiche directement. Ajoute une carte au tableau de bord, passe en <strong>éditeur de code</strong> et colle :</p>
+  <div class="codebox"><button class="copy" type="button">Copier</button><pre><code>type: map
+entities:
+  - entity: binary_sensor.voiture_1
+  - entity: binary_sensor.voiture_2
+hours_to_show: 24</code></pre></div>
+  <p>Et une carte Markdown avec les liens d'itinéraire vers chaque voiture, et le nom de la personne qui conduit :</p>
+  <div class="codebox"><button class="copy" type="button">Copier</button><pre><code>type: markdown
+content: >
+  {% for v in ['binary_sensor.voiture_1', 'binary_sensor.voiture_2'] %}
+  {% set c = state_attr(v, 'connexion') %}
+  **{{ state_attr(v, 'friendly_name') }}** :
+  {% if c not in [none, '-'] %}en route avec {{ state_attr(c, 'friendly_name') }}{% else %}garée{% endif %}
+  — [Itinéraire]({{ state_attr(v, 'direction_url') }})
+
+  {% endfor %}</code></pre></div>
+</div></div></section>
+
+<style>
+.faq details{border-bottom:1px solid var(--rule);padding:12px 0}.faq summary{font-weight:600;cursor:pointer;min-height:32px}
+.faq details p,.faq details ul{margin:8px 0 0}
+</style>
+<section class="band" id="depannage"><div class="wrap faq">
+  <h2>Dépannage</h2>
+  <details open><summary>La connexion reste à « - » alors que le téléphone est connecté</summary>
+    <ul>
+      <li>Vérifie que le capteur <strong>Connexion Bluetooth</strong> est activé dans l'app et que <code>sensor.xxx_bluetooth_connection</code> existe.</li>
+      <li>Vérifie que <code>device_tracker.xxx</code> et <code>sensor.xxx_bluetooth_connection</code> ont exactement le même nom de base.</li>
+      <li>Vérifie que le tracker est bien associé à une personne (étape 2).</li>
+      <li>Vérifie la valeur de l'entrée <code>input_text.mac_…</code> : pas d'espace en trop, des deux-points entre chaque paire.</li>
+    </ul>
+  </details>
+  <details><summary>La voiture n'apparaît pas sur la carte</summary>
+    <p>Au premier démarrage, la position vaut celle de la maison (<code>zone.home</code>). Si l'attribut <code>latitude</code> est vide dans <strong>États</strong>, vérifie que la personne a une position (localisation autorisée en arrière-plan sur le téléphone).</p>
+  </details>
+  <details><summary>La position a un temps de retard au moment de la connexion</summary>
+    <p>C'est normal : <code>this</code> renvoie l'état précédent de l'entité, donc la position suit la connexion avec une mise à jour de décalage. Elle se corrige à la mise à jour suivante.</p>
+  </details>
+  <details><summary>Après un redémarrage, la voiture est revenue à la maison</summary>
+    <p>Les attributs d'un template ne sont pas toujours restaurés au redémarrage. Si ça te gêne, une automatisation peut enregistrer la dernière position dans des entrées <code>input_text</code> à la déconnexion.</p>
+  </details>
+  <details><summary>J'ai changé de téléphone</summary>
+    <p>Installe l'app compagnon, active le capteur Bluetooth (étape 1), associe le nouveau tracker à la personne (étape 2). Rien d'autre à faire.</p>
+  </details>
+</div></section>
+
+<script>
+{
+const persLine = (prio) => prio
+  ? `{% set personnes = ['${prio}'] + (states.person | map(attribute='entity_id') | reject('eq', '${prio}') | list) -%}`
+  : `{% set personnes = states.person | map(attribute='entity_id') | list -%}`;
+const blocAttr = (mac, prio) => `          connexion: >
+            {% set bt_mac_address = states('input_text.${mac}') | trim -%}
+            ${persLine(prio)}
+            {% set ns = namespace(conn='-') -%}
+            {% if bt_mac_address not in ['', 'unknown', 'unavailable'] -%}
+              {% for p in personnes if ns.conn == '-' -%}
+                {% for tracker in state_attr(p, 'device_trackers') or [] -%}
+                  {% set bt_sensor = tracker | replace('device_tracker.', 'sensor.') ~ '_bluetooth_connection' -%}
+                  {% set devices = state_attr(bt_sensor, 'connected_paired_devices') or [] -%}
+                  {% if devices | select('search', bt_mac_address, true) | list | count > 0 -%}
+                    {% set ns.conn = p -%}
+                  {% endif -%}
+                {% endfor -%}
+              {% endfor -%}
+            {% endif -%}
+            {{ ns.conn }}`;
+const geo = (a, def) => `          ${a}: >
+            {% set c = this.attributes.connexion | default('-') -%}
+            {% if c != '-' and state_attr(c, '${a}') is not none -%}
+              {{ state_attr(c, '${a}') }}
+            {% else -%}
+              {{ this.attributes.${a} | default(state_attr('zone.home', '${a}')) }}
+            {% endif -%}`;
+const voiture = (name, img, mac, uid, prio) => `      - name: ${name}
+        unique_id: ${uid || name}
+        state: "{{ this.attributes.connexion | default('-') != '-' }}"
+        picture: "/local/images/voiture/${img}"
+        icon: mdi:car
+        attributes:
+${blocAttr(mac, prio)}
+${geo('latitude')}
+${geo('longitude')}
+          gps_accuracy: >
+            {% set c = this.attributes.connexion | default('-') -%}
+            {% if c != '-' -%}
+              {{ state_attr(c, 'gps_accuracy') | default(0, true) }}
+            {% else -%}
+              {{ this.attributes.gps_accuracy | default(0) }}
+            {% endif -%}
+          direction_url: "https://www.google.com/maps/dir/?api=1&destination={{ this.attributes.latitude | default(state_attr('zone.home', 'latitude'))}}%2C{{ this.attributes.longitude | default(state_attr('zone.home', 'longitude')) }}"`;
+const tpl = `- binary_sensor:
+${voiture('voiture_1', 'voiture_1.png', 'mac_voiture_1')}
+
+${voiture('voiture_2', 'voiture_2.png', 'mac_voiture_2')}`;
+document.getElementById('tpl').textContent = tpl;
+document.getElementById('test').textContent = blocAttr('mac_voiture_1').split('\n').slice(1).map(l => l.replace(/^ {12}/, '')).join('\n');
+
+const slug = t => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+const yq = t => '"' + String(t).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+const $ = id => document.getElementById(id);
+const carsBox = $('g-cars');
+let saved = [];
+try { saved = JSON.parse(localStorage.getItem('gen-voitures') || '[]'); } catch (e) {}
+const rowHtml = i => `<fieldset class="car"><legend>Voiture ${i + 1}</legend>
+  <label>Nom de la voiture<input type="text" data-k="nom" placeholder="ex. Clio" autocomplete="off"></label>
+  <label>Adresse MAC Bluetooth<input type="text" data-k="mac" placeholder="AA:BB:CC:DD:EE:FF" autocomplete="off" spellcheck="false"></label>
+  <label>Image (dans www/images/voiture/)<input type="text" data-k="img" placeholder="automatique : nom.png" autocomplete="off" spellcheck="false"></label>
+</fieldset>`;
+function buildRows() {
+  const n = Math.max(1, Math.min(10, parseInt($('g-n').value) || 1));
+  const cur = readCars(); if (cur.length) saved = cur.concat(saved.slice(cur.length));
+  carsBox.innerHTML = Array.from({length: n}, (_, i) => rowHtml(i)).join('');
+  carsBox.querySelectorAll('.car').forEach((f, i) => f.querySelectorAll('input').forEach(inp => { inp.value = (saved[i] || {})[inp.dataset.k] || ''; }));
+  gen();
+}
+function readCars() {
+  return [...carsBox.querySelectorAll('.car')].map(f => {
+    const o = {}; f.querySelectorAll('input').forEach(inp => o[inp.dataset.k] = inp.value.trim()); return o;
+  });
+}
+function gen() {
+  const cars = readCars();
+  try { localStorage.setItem('gen-voitures', JSON.stringify(cars)); localStorage.setItem('gen-prio', $('g-prio').value); } catch (e) {}
+  const prioRaw = slug($('g-prio').value);
+  const prio = prioRaw ? 'person.' + prioRaw : '';
+  const used = {};
+  const list = cars.map((c, i) => {
+    let id = slug(c.nom) || 'voiture_' + (i + 1);
+    if (used[id]) id += '_' + (i + 1); used[id] = 1;
+    const mac = c.mac.toUpperCase();
+    return { nom: c.nom || 'Voiture ' + (i + 1), id, mac, macOk: /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(mac), img: c.img || id + '.png' };
+  });
+  $('g-input').textContent = 'input_text:\n' + list.map(v => `  mac_${v.id}:\n    name: ${yq('MAC ' + v.nom)}\n    initial: ${yq(v.mac || 'AA:BB:CC:DD:EE:FF')}`).join('\n');
+  $('g-tpl').textContent = '- binary_sensor:\n' + list.map(v => voiture(yq(v.nom), v.img, 'mac_' + v.id, v.id, prio)).join('\n\n');
+  $('g-map').textContent = 'type: map\nentities:\n' + list.map(v => `  - entity: binary_sensor.${v.id}`).join('\n') + '\nhours_to_show: 24';
+  $('g-ui').innerHTML = '';
+  for (const v of list) {
+    const tr = document.createElement('tr');
+    for (const t of ['MAC ' + v.nom, 'input_text.mac_' + v.id, v.mac || 'AA:BB:CC:DD:EE:FF (à remplacer)']) {
+      const td = document.createElement('td'); td.textContent = t; tr.appendChild(td);
+    }
+    $('g-ui').appendChild(tr);
+  }
+  $('g-ent').innerHTML = '';
+  for (const v of list) {
+    const tr = document.createElement('tr');
+    for (const t of [v.nom, 'input_text.mac_' + v.id, 'binary_sensor.' + v.id, v.mac ? (v.macOk ? v.mac : v.mac + ' ⚠ format') : '— à saisir']) {
+      const td = document.createElement('td'); td.textContent = t; tr.appendChild(td);
+    }
+    $('g-ent').appendChild(tr);
+  }
+}
+try { $('g-prio').value = localStorage.getItem('gen-prio') || ''; } catch (e) {}
+$('g-n').value = Math.max(1, saved.length || 2);
+$('g-n').addEventListener('input', buildRows);
+$('g-minus').addEventListener('click', () => { $('g-n').value = Math.max(1, (+$('g-n').value || 1) - 1); buildRows(); });
+$('g-plus').addEventListener('click', () => { $('g-n').value = Math.min(10, (+$('g-n').value || 1) + 1); buildRows(); });
+carsBox.addEventListener('input', gen);
+$('g-prio').addEventListener('input', gen);
+buildRows();
+
+for (const b of document.querySelectorAll('.copy')) {
+  b.addEventListener('click', async () => {
+    const txt = b.nextElementSibling.textContent;
+    try { await navigator.clipboard.writeText(txt); b.textContent = 'Copié'; }
+    catch (e) {
+      const r = document.createRange(); r.selectNodeContents(b.nextElementSibling);
+      const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Sélectionné';
+    }
+    b.classList.add('ok');
+    setTimeout(() => { b.textContent = 'Copier'; b.classList.remove('ok'); }, 1800);
+  });
+}
+}
+</script>
+</body>
+</html>
