@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tuto capteur de zone</title>
+<meta name="claude:search" content="Tutoriel Home Assistant, avec notification par téléphone ou par script, en français, utilisable par tous, pour créer un capteur binaire (helper modèle) qui détecte quand une personne est dans une zone sans être à la maison, en deux versions au choix, puis l'utiliser dans une automatisation. On saisit le nom de sa zone dans un champ et tout le code Jinja et YAML se met à jour ; chaque étape est expliquée par l'interface web ou en YAML, avec boutons Copier, schéma et dépannage.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clair, pratique, pas à pas, pour tout utilisateur de Home Assistant
+   IDEA: la carte des zones de Home Assistant — une grande zone, un petit cercle Maison dedans
+   PICTURE: schéma SVG des deux zones qui se chevauchent avec des personnes et leur état, nom de zone en direct
+   COLOUR and TYPE: blanc, bleu Home Assistant #0389c9, orange zone #ff6e4a ; Figtree + JetBrains Mono
+   LAYOUT: bandeau titre + champ de saisie + schéma, choix de version, étapes avec onglets Interface web / YAML, dépannage */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111418);--ink:light-dark(#16191d,#e9edf1);--mute:light-dark(#5b6470,#9aa5b1);--line:light-dark(#e3e7ec,#2a3038);--card:light-dark(#f5f7f9,#181c22);--blue:light-dark(#0389c9,#41b6f0);--soft:light-dark(#eaf6fd,#10222e);--zone:#ff6e4a;--code:#0f1720;--codeink:#dfe8f1}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1100px;margin:0 auto}
+h1,h2,h3{line-height:1.1;text-wrap:balance;margin:0 0 .5em}h2{font-size:clamp(26px,3.4vw,34px)}h3{font-size:19px;margin-top:1em}
+p{max-width:72ch}code{font-family:"JetBrains Mono",monospace;font-size:.9em;overflow-wrap:anywhere;background:var(--card);padding:1px 5px;border-radius:4px}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}a{color:var(--blue)}b.z{color:var(--zone)}
+input:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:linear-gradient(160deg,var(--soft),var(--bg) 75%)}
+.hgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+.hero h1{font-size:clamp(32px,4.6vw,48px);font-weight:800}
+.lead{font-size:18px;color:var(--mute)}
+.big{background:var(--bg);border:2px solid var(--zone);border-radius:16px;padding:16px 18px;margin-top:18px;box-shadow:0 8px 24px -14px rgba(255,110,74,.6)}
+.big label{display:block;font-weight:700;margin-bottom:8px}
+.big input{width:100%;font:600 20px Figtree,sans-serif;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:52px}
+.hint{font-size:13.5px;color:var(--mute);margin-top:6px}
+.more{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px;margin-top:14px}
+.more label{font-size:13.5px;font-weight:600;display:block;margin-bottom:4px}
+.more input{width:100%;font:15px Figtree,sans-serif;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
+.more select{width:100%;font:15px Figtree,sans-serif;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
+.nS{display:none}body.isS .nS{display:block}body.isS .nN{display:none}
+.fig svg{width:100%;height:auto;display:block}
+.toc{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}.toc a{flex:none;text-decoration:none;font-weight:600;font-size:14px;padding:8px 14px;border-radius:99px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+@media(max-width:1000px){.hgrid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band hero">
+  <div class="wrap hgrid">
+    <div>
+      <h1>Détecter quelqu'un dans une zone, sauf s'il est à la maison</h1>
+      <p class="lead">Un capteur binaire (helper « Modèle ») qui passe à <b>on</b> quand une personne est dans ta zone, puis une automatisation qui l'utilise. Deux versions, par l'interface web ou en YAML.</p>
+      <div class="big">
+        <label for="zname">① Écris le nom de ta zone</label>
+        <input type="text" id="zname" placeholder="Ex. : Travail, Ville, Zone 1…" autocomplete="off">
+        <div class="hint">Tout le code de la page se met à jour pendant que tu tapes. Majuscules, accents et espaces comptent.</div>
+        <details style="margin-top:12px"><summary>Réglages facultatifs</summary>
+          <div class="more">
+            <div><label for="sname">Nom du helper</label><input type="text" id="sname" placeholder="Présence Ma zone"></div>
+            <div><label for="hzone">Zone maison</label><input type="text" id="hzone" placeholder="zone.home"></div>
+          </div>
+          <div class="more" style="margin-top:14px">
+            <div><label for="ntype">Type de notification</label><select id="ntype"><option value="notify">Téléphone (notify.mobile_app_…)</option><option value="script">Script « Notif générique »</option></select></div>
+            <div><label for="nsvc">Action à appeler</label><input type="text" id="nsvc" placeholder="notify.mobile_app_mon_telephone"><div class="hint">L'entité de ton téléphone ou de ton script.</div></div>
+            <div class="nS"><label for="niv">Niveau (groupe notify.notif_…)</label><select id="niv"><option>information</option><option>avertissement</option><option>critique</option><option>alarme</option></select></div>
+            <div class="nS"><label for="ico">Icône</label><input type="text" id="ico" placeholder="mdi:map-marker-radius"></div>
+            <div class="nS"><label for="tagz">Tag (remplace la notif précédente)</label><input type="text" id="tagz" placeholder="zone_ma_zone"></div>
+          </div>
+          <p class="hint">Entité créée : <code class="o-sid">binary_sensor.presence_ma_zone</code></p>
+        </details>
+      </div>
+      <nav class="toc"><a href="#principe">Principe</a><a href="#version">Version</a><a href="#e1">1. Zone</a><a href="#e2">2. Helper</a><a href="#e3">3. Tester</a><a href="#e4">4. Automatisation</a><a href="#depannage">Dépannage</a></nav>
+    </div>
+    <div class="fig" aria-label="Schéma : la zone Maison est un petit cercle à l'intérieur de la grande zone">
+      <svg viewBox="0 0 400 340" role="img">
+        <defs><radialGradient id="zg" cx="50%" cy="45%"><stop offset="0" stop-color="#ff6e4a" stop-opacity=".28"/><stop offset="1" stop-color="#ff6e4a" stop-opacity=".08"/></radialGradient></defs>
+        <circle cx="200" cy="178" r="140" fill="url(#zg)" stroke="#ff6e4a" stroke-width="3"/>
+        <text x="200" y="24" text-anchor="middle" font-family="Figtree" font-weight="700" font-size="17" fill="#ff6e4a" class="o-zname">Ma zone</text>
+        <circle cx="255" cy="212" r="40" fill="#0389c9" fill-opacity=".16" stroke="#0389c9" stroke-width="3"/>
+        <text x="255" y="272" text-anchor="middle" font-family="Figtree" font-weight="700" font-size="14" fill="#0389c9">Maison</text>
+        <g font-family="JetBrains Mono" font-size="12" font-weight="600" style="fill:var(--ink)">
+          <circle cx="255" cy="208" r="9" fill="#0389c9" stroke="#fff" stroke-width="2"/>
+          <text x="210" y="300">état : home</text>
+          <circle cx="135" cy="160" r="9" fill="#ff6e4a" stroke="#fff" stroke-width="2"/>
+          <text x="70" y="140">état : <tspan class="o-zname">Ma zone</tspan></text>
+          <circle cx="372" cy="70" r="9" fill="#8a94a0" stroke="#fff" stroke-width="2"/>
+          <text x="300" y="54">not_home</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</header>
+
+<style>
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}.card h3{margin-top:0}
+.note{border-left:4px solid var(--blue);background:var(--soft);padding:14px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+@media(max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="principe">
+  <div class="wrap">
+    <h2>Le principe : la zone dont le centre est le plus proche gagne</h2>
+    <p>Quand une personne est dans deux zones qui se chevauchent, Home Assistant ne lui donne qu'un seul état : celui de la zone dont <b>le centre est le plus proche</b>. Chez toi, tu es plus près du centre de la Maison que de celui de <b class="z o-zname">Ma zone</b>, donc ton état est <code>home</code>.</p>
+    <div class="two">
+      <div class="card"><h3>✔ On compare l'état des personnes</h3><p>On compte les entités <code>person.*</code> dont l'état est exactement « <span class="o-zname">Ma zone</span> ». Les personnes à la maison ont l'état <code>home</code> : elles sont exclues d'office.</p></div>
+      <div class="card"><h3>✘ On évite le compteur de la zone</h3><p>L'état de l'entité zone (nombre de personnes) peut aussi compter celles qui sont à la maison, puisque la maison est géographiquement dedans.</p></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.tabs{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 6px}
+.tab{font:600 15.5px Figtree,sans-serif;padding:12px 18px;min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-align:left}
+.tab[aria-selected=true]{border-color:var(--blue);background:var(--soft)}
+.tab small{display:block;font-weight:400;color:var(--mute);font-size:13.5px}
+.vB{display:none}body.isB .vB{display:block}body.isB .vA{display:none}
+</style>
+<section class="band" id="version" style="background:var(--card)">
+  <div class="wrap">
+    <h2>② Choisis ta version</h2>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tA" aria-selected="true">Version A — Quelqu'un dans la zone<small>On si au moins une personne est dans la zone sans être à la maison</small></button>
+      <button class="tab" role="tab" id="tB" aria-selected="false">Version B — Et maison vide<small>Off dès qu'une seule personne est à la maison</small></button>
+    </div>
+    <p class="vA"><b>Exemple :</b> toi dans <span class="o-zname">Ma zone</span>, quelqu'un d'autre à la maison → <b>on</b>.</p>
+    <p class="vB"><b>Exemple :</b> toi dans <span class="o-zname">Ma zone</span>, quelqu'un d'autre à la maison → <b>off</b>. Pratique pour « la maison est vide et quelqu'un approche ».</p>
+  </div>
+</section>
+
+<style>
+.step{display:grid;grid-template-columns:52px minmax(0,1fr);gap:18px;padding-block:28px;border-bottom:1px solid var(--line)}
+.num{width:44px;height:44px;border-radius:50%;background:var(--blue);color:#fff;font:800 20px Figtree;display:grid;place-items:center}
+.mode{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:6px 0 12px}
+.mode button{font:600 14.5px Figtree;padding:10px 16px;min-height:44px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
+.mode button[aria-pressed=true]{background:var(--blue);color:#fff}
+.pY{display:none}body.isY .pY{display:block}body.isY .pW{display:none}
+ol.ui{padding-left:1.3em}ol.ui li{margin:7px 0}ol.ui ul{margin:4px 0;padding-left:1.1em}
+.k{display:inline-block;font-weight:600;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:0 7px}
+.val{font-family:"JetBrains Mono",monospace;font-size:.9em;background:var(--soft);padding:1px 6px;border-radius:4px;overflow-wrap:anywhere}
+.code{position:relative;margin:14px 0}
+.code pre{background:var(--code);color:var(--codeink);border-radius:12px;padding:18px;margin:0;font:14px/1.6 "JetBrains Mono",monospace}
+.code .lab{position:absolute;top:-11px;left:14px;font-size:12px;font-weight:700;background:var(--blue);color:#fff;padding:2px 9px;border-radius:6px}
+.copy{position:absolute;top:8px;right:8px;font:600 13px Figtree;padding:8px 12px;min-height:36px;border-radius:8px;border:0;background:#2b3846;color:#fff;cursor:pointer}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:12px}summary{cursor:pointer;font-weight:600}
+</style>
+<section class="band" id="etapes">
+  <div class="wrap">
+    <h2>③ Mise en place</h2>
+    <p>Affichage des instructions :</p>
+    <div class="mode" role="group" aria-label="Méthode"><button id="mW" aria-pressed="true">Interface web</button><button id="mY" aria-pressed="false">YAML</button></div>
+
+    <div class="step" id="e1"><div class="num">1</div><div>
+      <h2>Avoir la zone et connaître son nom exact</h2>
+      <div class="pW">
+        <ol class="ui">
+          <li>Ouvre <span class="k">Paramètres</span> → <span class="k">Zones</span>.</li>
+          <li>Si ta zone n'existe pas : <span class="k">+ Ajouter une zone</span>, donne-lui le nom <span class="val o-zname">Ma zone</span>, place-la sur la carte, règle le rayon, puis <span class="k">Créer</span>.</li>
+          <li>Laisse l'option <b>Passive</b> désactivée : une zone passive n'apparaît pas dans l'état des personnes, et le capteur ne marcherait pas.</li>
+          <li>Pour vérifier le nom : <span class="k">Outils de développement</span> → onglet <span class="k">États</span>, filtre sur <span class="val">person.</span> quand quelqu'un est dans la zone. La colonne État doit afficher exactement <span class="val o-zname">Ma zone</span>.</li>
+        </ol>
+      </div>
+      <div class="pY">
+        <p>Zone créée dans <code>configuration.yaml</code> (facultatif si tu l'as déjà faite par l'interface). Remplace les coordonnées et le rayon :</p>
+        <div class="code"><span class="lab">configuration.yaml</span><button class="copy">Copier</button><pre id="yZone"></pre></div>
+      </div>
+    </div></div>
+
+    <div class="step" id="e2"><div class="num">2</div><div>
+      <h2>Créer le helper « Modèle »</h2>
+      <div class="pW">
+        <ol class="ui">
+          <li><span class="k">Paramètres</span> → <span class="k">Appareils et services</span> → onglet <span class="k">Entrées</span>.</li>
+          <li><span class="k">+ Créer une entrée</span> → <span class="k">Modèle</span> → <span class="k">Modèle de capteur binaire</span>.</li>
+          <li>Remplis le formulaire :
+            <ul>
+              <li><b>Nom</b> : <span class="val o-sname">Présence Ma zone</span></li>
+              <li><b>Modèle d'état</b> : colle le code ci-dessous (version <span class="o-ver">A</span>).</li>
+              <li><b>Classe d'appareil</b> : <span class="val">Présence</span> (facultatif : affiche « Détecté / Non détecté »).</li>
+            </ul></li>
+          <li>Regarde l'aperçu en bas du formulaire, puis <span class="k">Soumettre</span>.</li>
+        </ol>
+        <div class="code vA"><span class="lab">Modèle d'état — Version A</span><button class="copy">Copier</button><pre id="tplA"></pre></div>
+        <div class="code vB"><span class="lab">Modèle d'état — Version B</span><button class="copy">Copier</button><pre id="tplB"></pre></div>
+      </div>
+      <div class="pY">
+        <p>Ajoute dans <code>configuration.yaml</code>, puis <span class="k">Outils de développement</span> → <span class="k">YAML</span> → recharger <b>Entités de modèle</b>. N'utilise pas les deux méthodes à la fois.</p>
+        <div class="code vA"><span class="lab">Version A</span><button class="copy">Copier</button><pre id="yA"></pre></div>
+        <div class="code vB"><span class="lab">Version B</span><button class="copy">Copier</button><pre id="yB"></pre></div>
+      </div>
+    </div></div>
+
+    <div class="step" id="e3"><div class="num">3</div><div>
+      <h2>Tester avant d'automatiser</h2>
+      <ol class="ui">
+        <li><span class="k">Outils de développement</span> → onglet <span class="k">Modèle</span>.</li>
+        <li>Efface l'exemple à gauche et colle le code de diagnostic ci-dessous. Le résultat s'affiche à droite.</li>
+        <li>À la maison, la ligne « Capteur » doit être <code>False</code>.</li>
+        <li>Une fois le helper créé, son état est visible dans l'onglet <span class="k">États</span> : <span class="val o-sid">binary_sensor.presence_ma_zone</span>.</li>
+      </ol>
+      <div class="code"><span class="lab">Diagnostic</span><button class="copy">Copier</button><pre id="diag"></pre></div>
+    </div></div>
+
+    <div class="step" id="e4"><div class="num">4</div><div>
+      <h2>L'utiliser dans une automatisation</h2>
+      <div class="pW">
+        <ol class="ui">
+          <li><span class="k">Paramètres</span> → <span class="k">Automatisations et scènes</span> → <span class="k">+ Créer une automatisation</span> → <span class="k">Créer une nouvelle automatisation</span>.</li>
+          <li><b>Quand</b> → <span class="k">+ Ajouter un déclencheur</span> → <span class="k">Entité</span> → <span class="k">État</span> :
+            <ul>
+              <li><b>Entité</b> : <span class="val o-sname">Présence Ma zone</span></li>
+              <li><b>De</b> : <span class="val">Non détecté</span> (off) — <b>À</b> : <span class="val">Détecté</span> (on)</li>
+              <li><b>Pendant</b> : <span class="val">00:01:00</span> pour ignorer les sauts de GPS.</li>
+            </ul></li>
+          <li><b>Et si</b> (facultatif) : ajoute des conditions, par exemple une plage horaire.</li>
+          <li class="nN"><b>Alors faire</b> → <span class="k">+ Ajouter une action</span> → cherche <span class="val">notify</span> → choisis ton téléphone (<span class="val o-nsvc">notify.mobile_app_mon_telephone</span>) :
+            <ul>
+              <li><b>Titre</b> : <span class="val o-zname">Ma zone</span></li>
+              <li><b>Message</b> : colle le message ci-dessous (il affiche qui est dans la zone).</li>
+            </ul></li>
+          <li class="nS"><b>Alors faire</b> → <span class="k">+ Ajouter une action</span> → tape <span class="val">Notif générique</span> → choisis ton script (<span class="val o-nsvc">script.notify_critique</span>). Remplis le formulaire :
+            <ul>
+              <li><b>Niveau</b> : <span class="val o-niv">information</span></li>
+              <li><b>Titre</b> : <span class="val o-zname">Ma zone</span></li>
+              <li><b>Message</b> : colle le message ci-dessous.</li>
+              <li><b>Icône (mdi)</b> : <span class="val o-ico">mdi:map-marker-radius</span></li>
+              <li><b>Tag</b> : <span class="val o-tag">zone_ma_zone</span> (la notif de départ remplacera celle d'arrivée).</li>
+              <li>Les autres champs (couleurs, canal, boutons…) sont facultatifs : laisse-les vides.</li>
+            </ul>
+            Ou passe l'action en YAML (⋮ → Modifier en YAML) et colle le bloc « Action complète » ci-dessous.</li>
+          <li><span class="k">Enregistrer</span>, donne un nom, puis teste avec ⋮ → <span class="k">Exécuter les actions</span>.</li>
+        </ol>
+        <div class="code"><span class="lab">Message de la notification</span><button class="copy">Copier</button><pre id="msg"></pre></div>
+        <div class="code nS"><span class="lab">Action complète en YAML</span><button class="copy">Copier</button><pre id="act"></pre></div>
+        <div class="note"><b>Quand tout le monde est reparti :</b> crée une 2ᵉ automatisation identique avec <b>De</b> Détecté → <b>À</b> Non détecté. Le helper peut aussi servir de <b>condition</b> : Et si → Entité → État → <span class="val o-sname">Présence Ma zone</span> est <span class="val">Détecté</span>.</div>
+      </div>
+      <div class="pY">
+        <p>Dans l'éditeur d'automatisation : ⋮ → <span class="k">Modifier en YAML</span>, remplace tout par :</p>
+        <div class="code"><span class="lab">Arrivée</span><button class="copy">Copier</button><pre id="auto1"></pre></div>
+        <details><summary>Bonus : quand tout le monde a quitté la zone</summary>
+          <div class="code"><button class="copy">Copier</button><pre id="auto2"></pre></div>
+        </details>
+      </div>
+    </div></div>
+  </div>
+</section>
+
+<style>
+table{width:100%;border-collapse:collapse;margin-top:10px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-weight:600}}
+footer{color:var(--mute);font-size:14px}
+</style>
+<section class="band" id="depannage" style="background:var(--card)">
+  <div class="wrap">
+    <h2>Dépannage</h2>
+    <table class="stack">
+      <thead><tr><th>Problème</th><th>Cause probable</th><th>Solution</th></tr></thead>
+      <tbody>
+        <tr><td>Toujours <code>off</code></td><td>Le nom ne correspond pas exactement (accent, majuscule, espace), ou la zone est passive.</td><td>Recopie l'état d'une <code>person</code> présente dans la zone ; désactive « Passive ».</td></tr>
+        <tr><td>Ne marche plus après renommage</td><td>Le modèle compare le <b>nom</b> de la zone.</td><td>Paramètres → Entrées → le helper → ⚙ → <b>Options du modèle</b>, mets le nouveau nom.</td></tr>
+        <tr><td><code>on</code> alors que je suis chez moi</td><td>Le GPS te place un instant hors du cercle Maison.</td><td>Agrandis la zone Maison (100–200 m) et garde « Pendant 1 min ».</td></tr>
+        <tr><td>Réaction lente</td><td>L'app mobile envoie la position par intervalles.</td><td>App Companion : autorise la localisation en arrière-plan.</td></tr>
+        <tr><td>Une personne n'est jamais comptée</td><td>Aucun suivi n'est rattaché à son entité <code>person</code>.</td><td>Paramètres → Personnes → associe son téléphone.</td></tr>
+      </tbody>
+    </table>
+    <footer><p>Syntaxe YAML récente (<code>triggers:</code>, <code>actions:</code>) : Home Assistant 2024.10 ou plus récent. Les noms de menus peuvent légèrement varier selon la version.</p></footer>
+  </div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const slug=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'')||'ma_zone';
+const q=s=>s.includes("'")?'"'+s.replace(/"/g,'\\"')+'"':"'"+s+"'";
+const yq=s=>'"'+s.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"';
+const set=(c,t)=>document.querySelectorAll(c).forEach(e=>e.textContent=t);
+function render(){
+  const z=$('zname').value.trim()||'Ma zone';
+  const n=$('sname').value.trim()||'Présence '+z;
+  const h=$('hzone').value.trim()||'zone.home';
+  const isS=$('ntype').value==='script';
+  document.body.classList.toggle('isS',isS);
+  const defS=isS?'script.notify_critique':'notify.mobile_app_mon_telephone';
+  $('nsvc').placeholder=defS;
+  const svc=$('nsvc').value.trim()||defS;
+  const ft=isS?'titre':'title', fm='message';
+  const niv=$('niv').value, ico=$('ico').value.trim()||'mdi:map-marker-radius', tg=$('tagz').value.trim()||'zone_'+slug(z);
+  $('tagz').placeholder='zone_'+slug(z);
+  set('.o-niv',niv);set('.o-ico',ico);set('.o-tag',tg);
+  const pre=isS?`      niveau: ${niv}\n`:'';
+  const post=isS?`\n      icone: ${ico}\n      tag: ${tg}`:'';
+  const id='binary_sensor.'+slug(n), zq=q(z);
+  set('.o-zname',z);set('.o-sname',n);set('.o-sid',id);set('.o-nsvc',svc);
+  $('sname').placeholder='Présence '+z;
+  const A=`{{ states.person
+   | selectattr('state', 'eq', ${zq})
+   | list | count > 0 }}`;
+  const B=`{{ (states.person
+    | selectattr('state', 'eq', ${zq})
+    | list | count > 0)
+   and states('${h}') | int(0) == 0 }}`;
+  $('tplA').textContent=A;$('tplB').textContent=B;
+  const y=t=>`template:
+  - binary_sensor:
+      - name: ${yq(n)}
+        unique_id: ${slug(n)}
+        device_class: presence
+        state: >
+          ${t.split('\n').join('\n          ')}`;
+  $('yA').textContent=y(A);$('yB').textContent=y(B);
+  $('yZone').textContent=`zone:
+  - name: ${yq(z)}
+    latitude: 48.8566
+    longitude: 2.3522
+    radius: 5000
+    icon: mdi:map-marker-radius
+    passive: false`;
+  const isB=document.body.classList.contains('isB');
+  $('diag').textContent=`{% for p in states.person %}
+{{ p.name }} : {{ p.state }}
+{% endfor %}
+Dans ${z} : {{ states.person | selectattr('state', 'eq', ${zq}) | map(attribute='name') | list }}
+Personnes à la maison : {{ states('${h}') }}
+Capteur : ${(isB?B:A).replace(/^\{\{\s*|\s*\}\}$/g,'').replace(/^/,'{{ ').replace(/$/,' }}')}`;
+  const m=`{{ states.person | selectattr('state', 'eq', ${zq})
+   | map(attribute='name') | join(', ') }} est dans ${z}.`;
+  $('msg').textContent=m;
+  const act=`action: ${svc}
+data:
+${pre.replace(/^ {4}/gm,'')}  ${ft}: ${yq(z)}
+  ${fm}: >
+    ${m.split('\n').join('\n    ')}${post.replace(/^ {4}/gm,'')}`;
+  $('act').textContent=act;
+  $('auto1').textContent=`alias: Arrivée dans ${z}
+description: Quelqu'un entre dans ${z} sans être à la maison
+triggers:
+  - trigger: state
+    entity_id: ${id}
+    from: "off"
+    to: "on"
+    for:
+      minutes: 1
+conditions: []
+actions:
+  - action: ${svc}
+    data:
+${pre}      ${ft}: ${yq(z)}
+      ${fm}: >
+        ${m.split('\n').join('\n        ')}${post}
+mode: single`;
+  $('auto2').textContent=`alias: Plus personne dans ${z}
+triggers:
+  - trigger: state
+    entity_id: ${id}
+    from: "on"
+    to: "off"
+    for:
+      minutes: 2
+conditions: []
+actions:
+  - action: ${svc}
+    data:
+${pre}      ${ft}: ${yq(z)}
+      ${fm}: Plus personne dans ${z}.${post}
+mode: single`;
+  set('.o-ver',isB?'B':'A');
+  try{localStorage.setItem('tutoZone2',JSON.stringify({z:$('zname').value,n:$('sname').value,h:$('hzone').value,svc:$('nsvc').value,t:$('ntype').value,nv:$('niv').value,ic:$('ico').value,tg:$('tagz').value}))}catch(e){}
+}
+try{const s=JSON.parse(localStorage.getItem('tutoZone2')||'null');if(s){$('zname').value=s.z||'';$('sname').value=s.n||'';$('hzone').value=s.h||'';$('nsvc').value=s.svc||'';$('ntype').value=s.t||'notify';$('niv').value=s.nv||'information';$('ico').value=s.ic||'';$('tagz').value=s.tg||''}}catch(e){}
+['zname','sname','hzone','nsvc','ico','tagz'].forEach(i=>$(i).addEventListener('input',render));
+$('ntype').addEventListener('change',()=>{$('nsvc').value='';render()});$('niv').addEventListener('change',render);
+function pick(b){document.body.classList.toggle('isB',b);$('tA').setAttribute('aria-selected',!b);$('tB').setAttribute('aria-selected',b);try{localStorage.setItem('tutoVer',b?'B':'A')}catch(e){}render()}
+function mode(y){document.body.classList.toggle('isY',y);$('mW').setAttribute('aria-pressed',!y);$('mY').setAttribute('aria-pressed',y);try{localStorage.setItem('tutoMode',y?'Y':'W')}catch(e){}}
+$('tA').addEventListener('click',()=>pick(false));$('tB').addEventListener('click',()=>pick(true));
+$('mW').addEventListener('click',()=>mode(false));$('mY').addEventListener('click',()=>mode(true));
+try{if(localStorage.getItem('tutoVer')==='B')document.body.classList.add('isB'),$('tA').setAttribute('aria-selected',false),$('tB').setAttribute('aria-selected',true);if(localStorage.getItem('tutoMode')==='Y')mode(true)}catch(e){}
+document.querySelectorAll('.copy').forEach(b=>b.addEventListener('click',async()=>{
+  const t=b.parentElement.querySelector('pre').textContent;
+  try{await navigator.clipboard.writeText(t);b.textContent='Copié ✓'}catch(e){b.textContent='Sélectionne et copie'}
+  setTimeout(()=>b.textContent='Copier',1800);
+}));
+document.querySelectorAll('.stack tbody tr').forEach(r=>[...r.cells].forEach((c,i)=>c.dataset.l=['Problème','Cause','Solution'][i]));
+render();
+}
+</script>
+</body>
+</html>
