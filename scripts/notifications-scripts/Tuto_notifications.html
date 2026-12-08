@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tuto notifications HA</title>
+<meta name="claude:search" content="Tutoriel Home Assistant en français pour mettre en place de zéro deux scripts de notification (envoi par niveau et effacement par tag) avec l'app Companion. On saisit le nom des scripts, ses groupes de notification (helpers) avec leurs téléphones et ses canaux Android, et tout le code se met à jour ; chaque étape existe en version interface web ou YAML, avec boutons Copier, schéma et dépannage.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clair, pratique, pas à pas, pour tout utilisateur de Home Assistant
+   IDEA: le trajet d'une notification — un script, des groupes par niveau, des téléphones
+   PICTURE: schéma SVG script → groupes → téléphones, noms mis à jour en direct
+   COLOUR and TYPE: blanc, bleu Home Assistant #0389c9, couleurs de niveau ; Figtree + JetBrains Mono
+   LAYOUT: bandeau titre + noms des scripts + schéma, réglages groupes/canaux, étapes avec bascule Interface web / YAML, dépannage */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111418);--ink:light-dark(#16191d,#e9edf1);--mute:light-dark(#5b6470,#9aa5b1);--line:light-dark(#e3e7ec,#2a3038);--card:light-dark(#f5f7f9,#181c22);--blue:light-dark(#0389c9,#41b6f0);--soft:light-dark(#eaf6fd,#10222e);--acc:#ff6e4a;--code:#0f1720;--codeink:#dfe8f1}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1100px;margin:0 auto}
+h1,h2,h3{line-height:1.1;text-wrap:balance;margin:0 0 .5em}h2{font-size:clamp(26px,3.4vw,34px)}h3{font-size:19px;margin-top:1em}
+p{max-width:72ch}code{font-family:"JetBrains Mono",monospace;font-size:.9em;overflow-wrap:anywhere;background:var(--card);padding:1px 5px;border-radius:4px}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}a{color:var(--blue)}
+input:focus-visible,button:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:linear-gradient(160deg,var(--soft),var(--bg) 75%)}
+.hgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+.hero h1{font-size:clamp(32px,4.6vw,48px);font-weight:800}
+.lead{font-size:18px;color:var(--mute)}
+.big{background:var(--bg);border:2px solid var(--blue);border-radius:16px;padding:16px 18px;margin-top:18px;box-shadow:0 8px 24px -14px rgba(3,137,201,.6)}
+.big>b{display:block;font-weight:700;margin-bottom:10px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.pair label,.more label{font-size:13.5px;font-weight:600;display:block;margin-bottom:4px}
+.pair input{width:100%;font:600 18px Figtree,sans-serif;padding:11px 13px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:50px}
+.hint{font-size:13.5px;color:var(--mute);margin-top:6px}
+.more{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:12px}
+.more input{width:100%;font:15px Figtree,sans-serif;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
+.fig svg{width:100%;height:auto;display:block}
+.toc{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}.toc a{flex:none;text-decoration:none;font-weight:600;font-size:14px;padding:8px 14px;border-radius:99px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+@media(max-width:1000px){.hgrid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band hero">
+  <div class="wrap hgrid">
+    <div>
+      <h1>Mettre en place les notifications par niveau dans Home Assistant</h1>
+      <p class="lead">Deux scripts, un pour <b>envoyer</b>, un pour <b>effacer</b>, et un groupe de téléphones par niveau de gravité. On part de zéro, par l'interface web ou en YAML.</p>
+      <div class="big">
+        <b>① Choisis le nom de tes scripts</b>
+        <div class="pair">
+          <div><label for="s1n">Script d'envoi</label><input type="text" id="s1n" placeholder="Notification générique" autocomplete="off"><div class="hint">ID : <code class="o-s1id">script.notification_generique</code></div></div>
+          <div><label for="s2n">Script d'effacement</label><input type="text" id="s2n" placeholder="Effacer notification" autocomplete="off"><div class="hint">ID : <code class="o-s2id">script.effacer_notification</code></div></div>
+        </div>
+        <details style="margin-top:12px"><summary>Réglages facultatifs</summary>
+          <div class="more">
+            <div><label for="s1id">ID du script d'envoi</label><input type="text" id="s1id" placeholder="notification_generique"></div>
+            <div><label for="s2id">ID du script d'effacement</label><input type="text" id="s2id" placeholder="effacer_notification"></div>
+            <div><label for="pfx">Préfixe des groupes</label><input type="text" id="pfx" placeholder="notif_"><div class="hint">Groupes : <code>notify.<span class="o-pfx">notif_</span>niveau</code></div></div>
+          </div>
+        </details>
+        <div class="hint">Tout le code de la page se met à jour pendant que tu tapes. Tes réglages restent dans ce navigateur.</div>
+      </div>
+      <nav class="toc"><a href="#reglages">Groupes et canaux</a><a href="#e1">1. Prérequis</a><a href="#e2">2. Groupes</a><a href="#e3">3. Scripts</a><a href="#e4">4. Canaux</a><a href="#e5">5. Tester</a><a href="#e6">6. Utilisation</a><a href="#depannage">Dépannage</a></nav>
+    </div>
+    <div class="fig" aria-label="Schéma : le script envoie à un groupe par niveau, chaque groupe notifie ses téléphones"><svg id="fig" viewBox="0 0 420 360" role="img"></svg></div>
+  </div>
+</header>
+
+<style>
+.rows{display:grid;gap:10px;margin-top:10px}
+.row{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) minmax(0,1.4fr) 44px;gap:10px;align-items:start;background:var(--bg);border:1px solid var(--line);border-left:6px solid var(--c,#0389c9);border-radius:12px;padding:12px}
+.row.c{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) 44px;border-left-color:var(--acc)}
+.row label{font-size:12.5px;font-weight:600;color:var(--mute);display:block;margin-bottom:3px}
+.row input[type=text]{width:100%;font:15px Figtree,sans-serif;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{display:inline-flex;align-items:center;gap:6px;font:500 14px Figtree;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:6px 11px;min-height:36px;margin:0;cursor:pointer}
+.chips input{width:18px;height:18px;margin:0}
+.del{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;cursor:pointer;margin-top:20px}
+.add{margin-top:10px;font:600 14.5px Figtree;padding:10px 16px;min-height:44px;border-radius:10px;border:2px dashed var(--line);background:transparent;color:var(--blue);cursor:pointer}
+.eid{font-size:12.5px;color:var(--mute);margin-top:4px}.bad{color:#d84315;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:22px}.card h3{margin-top:0}
+.ph input{width:100%;font:15px Figtree,sans-serif;padding:10px 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+@media(max-width:760px){.row,.row.c{grid-template-columns:minmax(0,1fr) 44px}.row>div:not(.x){grid-column:1}.row .x{grid-column:2;grid-row:1}.del{margin-top:0}}
+</style>
+<section class="band" id="reglages" style="background:var(--card)">
+  <div class="wrap">
+    <h2>② Tes téléphones, tes groupes et tes canaux</h2>
+    <div class="card ph" style="background:var(--bg);margin-top:0">
+      <h3>Tes téléphones</h3>
+      <label for="phones" style="font-weight:600;display:block;margin-bottom:6px">Noms de tes téléphones, séparés par des virgules</label>
+      <input type="text" id="phones" placeholder="mon_telephone, telephone_conjoint" autocomplete="off">
+      <p class="hint">C'est la fin de l'action <code>notify.mobile_app_<b>mon_telephone</b></code>. Tu la trouves dans <b>Outils de développement → Actions</b> en tapant <code>notify.mobile_app</code>.</p>
+    </div>
+    <div class="card" style="background:var(--bg)">
+      <h3>Tes groupes de notification (helpers)</h3>
+      <p class="hint" style="margin-top:0">Un groupe par niveau. Coche les téléphones qui reçoivent chaque niveau. Tu peux ajouter un niveau (ex. <i>urgence</i>) ou en retirer un.</p>
+      <div class="rows" id="groups"></div>
+      <button class="add" id="addG">+ Ajouter un niveau</button>
+    </div>
+    <div class="card" style="background:var(--bg)">
+      <h3>Tes canaux Android</h3>
+      <p class="hint" style="margin-top:0">Chaque canal a son propre son et sa propre vibration sur le téléphone. Ils apparaîtront dans la liste du champ <b>Canal Android</b> du script.</p>
+      <div class="rows" id="chans"></div>
+      <button class="add" id="addC">+ Ajouter un canal</button>
+    </div>
+  </div>
+</section>
+
+<style>
+.step{display:grid;grid-template-columns:52px minmax(0,1fr);gap:18px;padding-block:28px;border-bottom:1px solid var(--line)}
+.num{width:44px;height:44px;border-radius:50%;background:var(--blue);color:#fff;font:800 20px Figtree;display:grid;place-items:center}
+.mode{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:6px 0 12px}
+.mode button{font:600 14.5px Figtree;padding:10px 16px;min-height:44px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
+.mode button[aria-pressed=true]{background:var(--blue);color:#fff}
+.sticky{position:sticky;top:0;z-index:4;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)}
+.pY{display:none}body.isY .pY{display:block}body.isY .pW{display:none}
+ol.ui{padding-left:1.3em}ol.ui li{margin:7px 0}ol.ui ul{margin:4px 0;padding-left:1.1em}
+.k{display:inline-block;font-weight:600;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:0 7px}
+.val{font-family:"JetBrains Mono",monospace;font-size:.9em;background:var(--soft);padding:1px 6px;border-radius:4px;overflow-wrap:anywhere}
+.code{position:relative;margin:18px 0 14px}
+.code pre{background:var(--code);color:var(--codeink);border-radius:12px;padding:22px 18px 18px;margin:0;font:14px/1.6 "JetBrains Mono",monospace;max-height:460px}
+.code .lab{position:absolute;top:-11px;left:14px;font-size:12px;font-weight:700;background:var(--blue);color:#fff;padding:2px 9px;border-radius:6px;max-width:calc(100% - 110px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.copy{position:absolute;top:8px;right:8px;font:600 13px Figtree;padding:8px 12px;min-height:36px;border-radius:8px;border:0;background:#2b3846;color:#fff;cursor:pointer}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:12px}summary{cursor:pointer;font-weight:600;min-height:28px}
+.note{border-left:4px solid var(--blue);background:var(--soft);padding:14px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.note.w{border-left-color:var(--acc);background:light-dark(#fff2ee,#2a1a15)}
+.gl{display:grid;gap:8px;margin:10px 0}.gl div{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:10px;padding:10px 14px}
+.diff .d{color:#ef9a9a;text-decoration:line-through}.diff .a{color:#a5d6a7}
+@media(max-width:600px){.step{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="etapes">
+  <div class="wrap">
+    <h2>③ Mise en place</h2>
+    <div class="sticky">Affichage des instructions :
+      <div class="mode" role="group" aria-label="Méthode" style="margin:0 0 0 8px;vertical-align:middle"><button id="mW" aria-pressed="true">Interface web</button><button id="mY" aria-pressed="false">YAML</button></div>
+    </div>
+
+    <div class="step" id="e1"><div class="num">1</div><div>
+      <h2>Prérequis</h2>
+      <ol class="ui">
+        <li>Home Assistant <b>2024.10 ou plus récent</b>.</li>
+        <li>L'app <b>Home Assistant Companion</b> installée et connectée sur chaque téléphone (<span class="k">Paramètres de l'app</span> → <span class="k">Application compagnon</span>). Chaque téléphone apparaît comme <span class="val">notify.mobile_app_…</span>.</li>
+        <li>Une image par défaut : le script affiche <span class="val">/local/images/logo/images.png</span>. Dépose un fichier <b>images.png</b> dans <code>/config/www/images/logo/</code> (redémarre une fois si tu viens de créer le dossier <code>www</code>).</li>
+        <li class="pY">Un éditeur de fichiers : <span class="k">Paramètres</span> → <span class="k">Modules complémentaires</span> → <span class="k">Boutique</span> → <b>File editor</b> ou <b>Studio Code Server</b>.</li>
+      </ol>
+    </div></div>
+
+    <div class="step" id="e2"><div class="num">2</div><div>
+      <h2>Créer les groupes de notification</h2>
+      <div class="pY note w"><b>Pas de version YAML pour cette étape.</b> Le script lit les membres d'une <i>entité</i> groupe. Seul le helper créé par l'interface en fournit une : un ancien groupe YAML (<code>notify: - platform: group</code>) ne crée qu'une action, et le script n'enverrait rien. Fais donc cette étape par l'interface, même en version YAML.</div>
+      <ol class="ui">
+        <li><span class="k">Paramètres</span> → <span class="k">Appareils et services</span> → onglet <span class="k">Entrées</span>.</li>
+        <li><span class="k">+ Créer une entrée</span> → <span class="k">Groupe</span> → <span class="k">Groupe de notification</span>.</li>
+        <li>Remplis avec les valeurs de ton premier groupe ci-dessous, vérifie l'<b>ID de l'entité</b> proposé, puis <span class="k">Créer</span>.</li>
+        <li>Recommence pour chaque groupe.</li>
+      </ol>
+      <div class="gl" id="glist"></div>
+      <div class="note">Pour ajouter ou retirer un téléphone plus tard : clique le groupe dans <span class="k">Entrées</span> → <span class="k">Options Groupe</span>. Aucun script à modifier.</div>
+    </div></div>
+
+    <div class="step" id="e3"><div class="num">3</div><div>
+      <h2>Installer les deux scripts</h2>
+      <div class="pW">
+        <ol class="ui">
+          <li><span class="k">Paramètres</span> → <span class="k">Automatisations et scènes</span> → onglet <span class="k">Scripts</span>.</li>
+          <li><span class="k">+ Ajouter un script</span> → <span class="k">Créer un nouveau script</span>.</li>
+          <li>Menu <span class="k">⋮</span> → <span class="k">Modifier en YAML</span>, efface tout et colle le script d'envoi ci-dessous.</li>
+          <li><span class="k">Enregistrer</span> avec le nom <span class="val o-s1n">Notification générique</span>. Home Assistant crée l'ID à partir du nom : vérifie ensuite dans <span class="k">⋮</span> → <span class="k">Paramètres</span> que l'ID de l'entité est <span class="val o-s1id">script.notification_generique</span>, et corrige-le si besoin.</li>
+          <li>Recommence avec le script d'effacement : nom <span class="val o-s2n">Effacer notification</span>, ID <span class="val o-s2id">script.effacer_notification</span>.</li>
+        </ol>
+        <div class="code"><span class="lab">Script d'envoi — <span class="o-s1n">Notification générique</span></span><button class="copy">Copier</button><pre class="o-y1"></pre></div>
+        <div class="code"><span class="lab">Script d'effacement — <span class="o-s2n">Effacer notification</span></span><button class="copy">Copier</button><pre class="o-y2"></pre></div>
+        <p>Les scripts restent modifiables dans l'éditeur visuel. Ils sont enregistrés dans <code>/config/scripts.yaml</code>.</p>
+      </div>
+      <div class="pY">
+        <ol class="ui">
+          <li>Dans ton éditeur de fichiers, crée le dossier <code>/config/script/</code>.</li>
+          <li>Crée les deux fichiers ci-dessous. Avec <code>!include_dir_named</code>, <b>le nom du fichier devient l'ID du script</b>.</li>
+          <li>Dans <code>/config/configuration.yaml</code>, remplace la ligne <code>script: !include scripts.yaml</code> par les deux lignes données plus bas. Garde la ligne <code>script ui</code> : elle charge les scripts créés par l'interface.</li>
+          <li><span class="k">Outils de développement</span> → <span class="k">YAML</span> → <span class="k">Vérifier la configuration</span>, puis <span class="k">Redémarrer</span> (la première fois seulement).</li>
+          <li>Plus tard, après chaque modification d'un fichier du dossier : <span class="k">Outils de développement</span> → <span class="k">YAML</span> → recharger <b>Scripts</b>.</li>
+        </ol>
+        <div class="code"><span class="lab">/config/script/<span class="o-s1sid">notification_generique</span>.yaml</span><button class="copy">Copier</button><pre class="o-y1"></pre></div>
+        <div class="code"><span class="lab">/config/script/<span class="o-s2sid">effacer_notification</span>.yaml</span><button class="copy">Copier</button><pre class="o-y2"></pre></div>
+        <div class="code diff"><span class="lab">configuration.yaml — avant / après</span><pre><span class="d">script: !include scripts.yaml</span>
+<span class="a">script ui: !include scripts.yaml
+script yaml: !include_dir_named script/</span></pre></div>
+        <div class="code"><span class="lab">À coller dans configuration.yaml</span><button class="copy">Copier</button><pre>script ui: !include scripts.yaml
+script yaml: !include_dir_named script/</pre></div>
+        <p>Les scripts apparaissent dans <span class="k">Paramètres</span> → <span class="k">Scripts</span>, en lecture seule : on les modifie dans le fichier. N'installe pas le même script des deux façons, l'ID serait en double.</p>
+      </div>
+    </div></div>
+
+    <div class="step" id="e4"><div class="num">4</div><div>
+      <h2>Créer et régler les canaux Android</h2>
+      <p>Tes canaux sont déjà dans la liste du champ <b>Canal Android</b> du script. Sur le téléphone, un canal n'existe qu'après avoir reçu <b>une première notification</b> qui l'utilise.</p>
+      <ol class="ui">
+        <li><span class="k">Outils de développement</span> → onglet <span class="k">Actions</span> → passe en <span class="k">Mode YAML</span>.</li>
+        <li>Colle le bloc d'un canal, puis <span class="k">Effectuer l'action</span>. Recommence pour chaque canal.</li>
+        <li>Sur chaque téléphone : <span class="k">Paramètres</span> → <span class="k">Applications</span> → <span class="k">Home Assistant</span> → <span class="k">Notifications</span> → choisis le canal → son, vibration, <i>Ignorer Ne pas déranger</i>, écran verrouillé.</li>
+      </ol>
+      <div id="chtests"></div>
+      <div class="pY"><p>Pour ajouter un canal plus tard : ajoute une ligne <code>- nom_du_canal</code> sous <code>canal: → selector: → select: → options:</code> dans le fichier du script d'envoi, puis recharge <b>Scripts</b>. La saisie libre marche aussi sans l'ajouter.</p></div>
+      <div class="pW"><p>Pour ajouter un canal plus tard : ouvre le script, clique le champ <b>Canal Android</b> → l'engrenage du sélecteur → ajoute une ligne dans <b>Options du sélecteur</b>. La saisie libre marche aussi sans l'ajouter.</p></div>
+    </div></div>
+
+    <div class="step" id="e5"><div class="num">5</div><div>
+      <h2>Tester chaque niveau</h2>
+      <ol class="ui">
+        <li><span class="k">Outils de développement</span> → <span class="k">Actions</span> → <span class="k">Mode YAML</span>.</li>
+        <li>Colle le test d'un niveau et <span class="k">Effectuer l'action</span> : seuls les téléphones de ce groupe le reçoivent.</li>
+        <li>Pour l'effacer, colle le bloc « Effacer » avec le même niveau.</li>
+      </ol>
+      <div id="lvtests"></div>
+    </div></div>
+
+    <div class="step" id="e6"><div class="num">6</div><div>
+      <h2>Utilisation rapide</h2>
+      <p>Dans une automatisation, tu n'envoies jamais à un téléphone : tu choisis un <b>niveau</b>. Seuls <b>niveau</b>, <b>titre</b> et <b>message</b> sont obligatoires.</p>
+      <div class="pW">
+        <ol class="ui">
+          <li><span class="k">Paramètres</span> → <span class="k">Automatisations et scènes</span> → <span class="k">+ Créer une automatisation</span>.</li>
+          <li><b>Quand</b> : ton déclencheur (porte ouverte, capteur de fuite…).</li>
+          <li><b>Alors faire</b> → <span class="k">+ Ajouter une action</span> → tape <span class="val o-s1n">Notification générique</span> → remplis <b>Niveau</b>, <b>Titre</b>, <b>Message</b>, et si tu veux <b>Canal Android</b>, <b>Icône</b>, <b>Tag</b>.</li>
+          <li>Ou ⋮ → <span class="k">Modifier en YAML</span> sur l'action et colle l'exemple ci-dessous.</li>
+        </ol>
+      </div>
+      <div class="pY"><p>Dans l'éditeur d'automatisation : ⋮ → <span class="k">Modifier en YAML</span>, puis ajoute l'action sous <code>actions:</code>.</p></div>
+      <div class="code"><span class="lab">Exemple : alerte avec tag</span><button class="copy">Copier</button><pre id="ex1"></pre></div>
+      <div class="code"><span class="lab">Effacer cette notification plus tard</span><button class="copy">Copier</button><pre id="ex2"></pre></div>
+      <details><summary>Exemple complet : bouton « FERMER » sur la notification</summary>
+        <p>Le script affiche les boutons ; une 2ᵉ automatisation réagit à l'appui grâce à l'évènement <code>mobile_app_notification_action</code>.</p>
+        <div class="code"><span class="lab">Action d'envoi avec boutons</span><button class="copy">Copier</button><pre id="ex3"></pre></div>
+        <div class="code"><span class="lab">Automatisation qui réagit au bouton</span><button class="copy">Copier</button><pre id="ex4"></pre></div>
+      </details>
+    </div></div>
+  </div>
+</section>
+
+<style>
+table{width:100%;border-collapse:collapse;margin-top:10px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-weight:600}}
+footer{color:var(--mute);font-size:14px}
+</style>
+<section class="band" id="depannage" style="background:var(--card)">
+  <div class="wrap">
+    <h2>Dépannage</h2>
+    <table class="stack">
+      <thead><tr><th>Problème</th><th>Cause probable</th><th>Solution</th></tr></thead>
+      <tbody>
+        <tr><td>Rien n'arrive, aucune erreur</td><td>Groupe vide, ou ID du groupe différent de <code>notify.<span class="o-pfx">notif_</span>niveau</code>.</td><td>Vérifie l'ID dans <b>Entrées</b> et ouvre la trace du script (⋮ → Traces).</td></tr>
+        <tr><td>Action <code>notify.xxx</code> introuvable</td><td>Le script appelle <code>notify.mobile_app_</code> + le nom du membre.</td><td>Ajoute au groupe les entités <code>notify.mobile_app_…</code> qui existent dans Actions.</td></tr>
+        <tr><td>Le niveau n'est pas dans la liste</td><td>Le champ Niveau est une liste fermée.</td><td>Ajoute le niveau ci-dessus : le code des <b>deux</b> scripts est mis à jour, recolle-les.</td></tr>
+        <tr><td>Scripts YAML absents</td><td>Dossier mal nommé, extension ≠ <code>.yaml</code> ou pas de redémarrage.</td><td>Vérifie <code>/config/script/</code>, la configuration, puis redémarre.</td></tr>
+        <tr><td>Erreur « ID en double »</td><td>Même script dans <code>scripts.yaml</code> et dans <code>script/</code>.</td><td>Garde une seule méthode.</td></tr>
+        <tr><td>Le son du canal ne change pas</td><td>Le canal est figé à sa création sur le téléphone.</td><td>Règle-le dans les paramètres Android, ou crée un canal avec un nouveau nom.</td></tr>
+        <tr><td>La notif se balaie malgré « collante »</td><td>Android a besoin d'un tag pour la garder.</td><td>Ajoute un <b>Tag</b> à l'appel.</td></tr>
+      </tbody>
+    </table>
+    <footer><p>Syntaxe YAML récente (<code>triggers:</code>, <code>actions:</code>) : Home Assistant 2024.10 ou plus récent. Les noms de menus peuvent légèrement varier selon la version.<br><b>Développé par BG-Solutions</b></p></footer>
+  </div>
+</section>
+
+<script type="text/plain" id="t1">alias: @@ALIAS@@
+description: >-
+  Envoie une notification riche à tous les membres d'un groupe
+  (information/avertissement/critique/alarme), avec support Live Update/barre de
+  progression
+fields:
+  niveau:
+    name: Niveau
+    description: >-
+      Détermine quel groupe de notification (notify.@@PREFIX@@xxx) recevra le
+      message. Les membres de chaque groupe se gèrent dans Paramètres >
+      Appareils et services > Entrées.
+    required: true
+    selector:
+      select:
+        options:
+@@NIVEAUX@@
+  titre:
+    name: Titre
+    description: Le titre affiché en gras en haut de la notification.
+    required: true
+    selector:
+      text: null
+  message:
+    name: Message
+    description: >-
+      Le corps du texte de la notification. Accepte les templates Jinja2 (ex:
+      valeurs de capteurs).
+    required: true
+    selector:
+      text:
+        multiline: true
+  icone:
+    name: Icône (mdi)
+    description: >-
+      Petite icône Material Design affichée dans la notification. Utilisez le
+      sélecteur pour parcourir/rechercher toutes les icônes disponibles, ou
+      tapez directement un nom (ex: mdi:water-alert). Liste complète en ligne :
+      https://pictogrammers.com/library/mdi/
+    selector:
+      icon: null
+  couleur_led:
+    name: Couleur LED (notification Android)
+    description: >-
+      Couleur du voyant LED de notification sur les téléphones Android qui en
+      possèdent un. Seuls les noms de cette liste sont reconnus par Android ;
+      pour toute autre couleur (orange, rose, marron, violet vif...), utilisez
+      un code hex, ex: #FF9800. Liste des noms/codes hex si besoin :
+      https://htmlcolorcodes.com/fr/noms-de-couleur/
+    selector:
+      select:
+        options:
+          - red
+          - green
+          - blue
+          - yellow
+          - cyan
+          - magenta
+          - teal
+          - navy
+          - olive
+          - lime
+          - silver
+          - gray
+          - black
+          - white
+        custom_value: true
+  couleur_accent:
+    name: Couleur accent/icône (aussi utilisée pour Live Update)
+    description: >-
+      Couleur d'accentuation de l'icône/notification (code hex recommandé, ex:
+      #4CAF50). Sert aussi de couleur pour la barre de progression Live Update.
+      Seuls les noms de cette liste sont fiables sur Android ; pour toute autre
+      couleur (orange, rose, marron, violet vif...), utilisez directement son
+      code hex. Liste complète : https://htmlcolorcodes.com/fr/noms-de-couleur/
+    selector:
+      select:
+        options:
+          - red
+          - green
+          - blue
+          - yellow
+          - cyan
+          - magenta
+          - teal
+          - navy
+          - olive
+          - lime
+          - silver
+          - gray
+          - black
+          - white
+        custom_value: true
+  tag:
+    name: Tag (regroupement/remplacement)
+    description: >-
+      Identifiant unique permettant de remplacer une notification existante au
+      lieu d'en créer une nouvelle (utile pour les barres de progression ou les
+      alertes répétées). Réutilisez le même tag pour mettre à jour une notif
+      déjà envoyée.
+    selector:
+      text: null
+  canal:
+    name: Canal Android
+    description: >-
+      Catégorie de notification Android. Chaque canal a ses propres réglages
+      son/vibration modifiables par l'utilisateur dans les paramètres du
+      téléphone.
+    selector:
+      select:
+        options:
+@@CANAUX@@
+        custom_value: true
+  priorite:
+    name: Priorité
+    description: >-
+      'high' pour une livraison immédiate même si le téléphone est en veille
+      profonde, 'normal' pour les notifications moins urgentes.
+    selector:
+      select:
+        options:
+          - high
+          - normal
+  sticky:
+    name: Notification collante
+    description: >-
+      Empêche la notification de disparaître automatiquement lors d'un balayage
+      simple (Android). Cochée par défaut.
+    default: true
+    selector:
+      boolean: null
+  screen_on:
+    name: Allumer l'écran (Android)
+    description: >-
+      Force l'allumage immédiat de l'écran du téléphone à la réception (ne
+      déverrouille pas l'appareil). Pratique pour les alertes urgentes.
+    selector:
+      boolean: null
+  timeout:
+    name: Timeout (secondes, 0 = illimité)
+    description: >-
+      Durée après laquelle la notification s'efface automatiquement toute seule.
+      0 = elle reste indéfiniment.
+    selector:
+      number:
+        min: 0
+        max: 3600
+  visibilite:
+    name: Visibilité écran verrouillé
+    description: >-
+      public = contenu visible sur l'écran verrouillé, private = contenu masqué
+      mais notif visible, secret = notification totalement invisible tant que le
+      téléphone n'est pas déverrouillé (Android uniquement).
+    selector:
+      select:
+        options:
+          - public
+          - private
+          - secret
+  image_url:
+    name: URL image/logo
+    description: >-
+      Chemin vers une image affichée dans la notification. Les fichiers dans
+      /config/www/ sont accessibles via /local/... (ex:
+      /local/images/logo/fuite_eau.png).
+    selector:
+      text: null
+  clickaction:
+    name: Action au clic (clickAction)
+    description: >-
+      Chemin ou dashboard ouvert dans l'app quand l'utilisateur clique sur la
+      notification, ex: /dashboard-usage/securites.
+    selector:
+      text: null
+  webview_cible:
+    name: Ouvrir directement un dashboard (command_webview)
+    description: >-
+      Force l'ouverture immédiate de l'app sur ce chemin dès réception, sans
+      attendre un clic de l'utilisateur.
+    selector:
+      text: null
+  app_a_lancer:
+    name: Lancer une autre app (command_launch_app)
+    description: >-
+      Nom du package Android d'une application tierce à lancer immédiatement,
+      ex: org.videolan.vlc.
+    selector:
+      text: null
+  live_update:
+    name: Live Update / Live Activity
+    description: >-
+      Active une notification de type barre de progression en temps réel (iOS
+      Live Activity / Android Live Update), pratique pour suivre une impression
+      3D, un minuteur, une livraison... Si désactivé, aucune barre n'apparaît.
+    selector:
+      boolean: null
+  critical_text:
+    name: Texte affiché (ex. pourcentage)
+    description: >-
+      Texte court affiché à côté de la barre de progression, ex: '45%'. Ignoré
+      si Live Update est désactivé.
+    selector:
+      text: null
+  progress:
+    name: Progression actuelle
+    description: >-
+      Valeur actuelle de la barre de progression (nombre ou template, ex: {{
+      states('sensor.xxx') | int(0) }}). Ignoré si Live Update est désactivé.
+    selector:
+      text: null
+  progress_max:
+    name: Progression maximale
+    description: >-
+      Valeur correspondant à 100% de la barre de progression (généralement 100).
+      Ignoré si Live Update est désactivé.
+    selector:
+      number:
+        min: 1
+        max: 1000
+  alert_once:
+    name: Alerter une seule fois (silencieux ensuite)
+    description: >-
+      Si activé, seule la première notification sonne/vibre ; les mises à jour
+      suivantes (même tag) sont silencieuses. Ignoré si Live Update est
+      désactivé.
+    selector:
+      boolean: null
+  action1_id:
+    name: Action bouton 1 (id)
+    description: >-
+      Identifiant technique du 1er bouton, utilisé par une automatisation pour
+      détecter quel bouton a été pressé. Doit être unique dans toute votre
+      installation.
+    selector:
+      text: null
+  action1_titre:
+    name: Action bouton 1 (titre)
+    description: 'Texte visible sur le 1er bouton de la notification, ex: FERMER.'
+    selector:
+      text: null
+  action2_id:
+    name: Action bouton 2 (id)
+    description: >-
+      Identifiant technique du 2e bouton, utilisé par une automatisation pour
+      détecter quel bouton a été pressé. Doit être unique dans toute votre
+      installation.
+    selector:
+      text: null
+  action2_titre:
+    name: Action bouton 2 (titre)
+    description: 'Texte visible sur le 2e bouton de la notification, ex: IGNORER.'
+    selector:
+      text: null
+sequence:
+  - variables:
+      v_icone: '{{ icone | default(''mdi:information'') }}'
+      v_couleur_led: '{{ couleur_led | default(''blue'') }}'
+      v_couleur_accent: '{{ couleur_accent | default(''blue'') }}'
+      v_tag: '{{ tag | default('''') }}'
+      v_canal: '{{ canal | default(''default'') }}'
+      v_priorite: '{{ priorite | default(''high'') }}'
+      v_sticky: '{{ sticky | default(true) }}'
+      v_screen_on: '{{ screen_on | default(false) }}'
+      v_timeout: '{{ timeout | default(0) }}'
+      v_visibilite: '{{ visibilite | default(''private'') }}'
+      v_image_url: '{{ image_url | default(''/local/images/logo/images.png'') }}'
+      v_clickaction: '{{ clickaction | default('''') }}'
+      v_webview_cible: '{{ webview_cible | default('''') }}'
+      v_app_a_lancer: '{{ app_a_lancer | default('''') }}'
+      v_live_update: '{{ live_update | default(false) }}'
+      v_critical_text: '{{ critical_text | default('''') }}'
+      v_progress: '{{ (progress | default(0) | trim) | int(0) }}'
+      v_progress_max: '{{ progress_max | default(100) | int(100) }}'
+      v_alert_once: '{{ alert_once | default(false) }}'
+      liste_actions: |
+        {{
+          [
+            {'action': action1_id, 'title': action1_titre} if (action1_id | default('') | trim != '') else None,
+            {'action': action2_id, 'title': action2_titre} if (action2_id | default('') | trim != '') else None
+          ] | select('!=', None) | list
+        }}
+      membres: >
+        {{ state_attr('notify.@@PREFIX@@' ~ niveau, 'entity_id') | default([], true)
+        }}
+  - repeat:
+      for_each: '{{ membres }}'
+      sequence:
+        - variables:
+            suffixe: '{{ repeat.item.split(''.'')[1] }}'
+            service_cible: >
+              {{ suffixe if suffixe.startswith('mobile_app_') else 'mobile_app_'
+              ~ suffixe }}
+        - if:
+            - condition: template
+              value_template: '{{ v_screen_on }}'
+          then:
+            - action: notify.{{ service_cible }}
+              data:
+                message: command_screen_on
+        - if:
+            - condition: template
+              value_template: '{{ v_webview_cible | trim != '''' }}'
+          then:
+            - action: notify.{{ service_cible }}
+              data:
+                message: command_webview
+                data:
+                  command: '{{ v_webview_cible }}'
+        - if:
+            - condition: template
+              value_template: '{{ v_app_a_lancer | trim != '''' }}'
+          then:
+            - action: notify.{{ service_cible }}
+              data:
+                message: command_launch_app
+                data:
+                  package_name: '{{ v_app_a_lancer }}'
+        - choose:
+            - conditions:
+                - condition: template
+                  value_template: '{{ v_live_update }}'
+              sequence:
+                - action: notify.{{ service_cible }}
+                  data:
+                    title: '{{ titre }}'
+                    message: '{{ message }}'
+                    data:
+                      priority: '{{ v_priorite }}'
+                      ttl: 0
+                      sticky: '{{ v_sticky }}'
+                      persistent: '{{ v_sticky }}'
+                      icon_url: '{{ v_image_url }}'
+                      channel: '{{ v_canal }}'
+                      ledColor: '{{ v_couleur_led }}'
+                      color: '{{ v_couleur_accent }}'
+                      notification_icon: '{{ v_icone }}'
+                      tag: '{{ v_tag }}'
+                      timeout: '{{ v_timeout }}'
+                      visibility: '{{ v_visibilite }}'
+                      clickAction: '{{ v_clickaction }}'
+                      actions: '{{ liste_actions }}'
+                      live_update: '{{ v_live_update }}'
+                      critical_text: '{{ v_critical_text }}'
+                      progress: '{{ v_progress }}'
+                      progress_max: '{{ v_progress_max }}'
+                      alert_once: '{{ v_alert_once }}'
+          default:
+            - action: notify.{{ service_cible }}
+              data:
+                title: '{{ titre }}'
+                message: '{{ message }}'
+                data:
+                  priority: '{{ v_priorite }}'
+                  ttl: 0
+                  sticky: '{{ v_sticky }}'
+                  persistent: '{{ v_sticky }}'
+                  icon_url: '{{ v_image_url }}'
+                  channel: '{{ v_canal }}'
+                  ledColor: '{{ v_couleur_led }}'
+                  color: '{{ v_couleur_accent }}'
+                  notification_icon: '{{ v_icone }}'
+                  tag: '{{ v_tag }}'
+                  timeout: '{{ v_timeout }}'
+                  visibility: '{{ v_visibilite }}'
+                  clickAction: '{{ v_clickaction }}'
+                  actions: '{{ liste_actions }}'
+mode: parallel
+max: 10</script>
+<script type="text/plain" id="t2">alias: @@ALIAS@@
+description: Efface une notification déjà envoyée (par tag) sur un groupe
+fields:
+  niveau:
+    name: Niveau
+    description: Groupe de notification concerné
+    required: true
+    selector:
+      select:
+        options:
+@@NIVEAUX@@
+  tag:
+    name: Tag à effacer
+    required: true
+    selector:
+      text: null
+sequence:
+  - variables:
+      membres: >
+        {{ state_attr('notify.@@PREFIX@@' ~ niveau, 'entity_id') | default([], true)
+        }}
+  - repeat:
+      for_each: '{{ membres }}'
+      sequence:
+        - variables:
+            suffixe: '{{ repeat.item.split(''.'')[1] }}'
+            service_cible: >
+              {{ suffixe if suffixe.startswith('mobile_app_') else 'mobile_app_'
+              ~ suffixe }}
+        - action: notify.{{ service_cible }}
+          data:
+            message: clear_notification
+            data:
+              tag: '{{ tag }}'
+mode: parallel
+max: 10</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const slug=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
+const yq=s=>'"'+s.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const set=(c,t)=>document.querySelectorAll(c).forEach(e=>e.textContent=t);
+const PAL=['#0389c9','#f59e0b','#e53935','#8e24aa','#2e7d32','#00897b','#6d4c41'];
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const DEF={phones:'',groups:[{k:'information',n:'',m:[]},{k:'avertissement',n:'',m:[]},{k:'critique',n:'',m:[]},{k:'alarme',n:'',m:[]}],chans:[{k:'fuite_eau',u:"Fuite d'eau"},{k:'alarm_incendie',u:'Alarme incendie'},{k:'silencieuse',u:'Sans son'}]};
+let S=JSON.parse(JSON.stringify(DEF));
+try{const s=JSON.parse(localStorage.getItem('tutoNotif1')||'null');if(s&&s.groups)S=s}catch(e){}
+const phones=()=>S.phones.split(',').map(p=>slug(p.replace(/^notify\./,'').replace(/^mobile_app_/,''))).filter(Boolean);
+function cfg(){
+  const s1n=$('s1n').value.trim()||'Notification générique',s2n=$('s2n').value.trim()||'Effacer notification';
+  const s1=slug($('s1id').value.trim()||s1n)||'notification_generique',s2=slug($('s2id').value.trim()||s2n)||'effacer_notification';
+  const pfx=$('pfx').value.trim()||'notif_';
+  const gs=S.groups.map((g,i)=>({k:slug(g.k)||'niveau_'+(i+1),n:g.n.trim()||cap(pfx.replace(/_$/,''))+' - '+cap(slug(g.k)||'niveau'),m:g.m,c:PAL[i%PAL.length]}));
+  const cs=S.chans.map(c=>({k:slug(c.k),u:c.u})).filter(c=>c.k);
+  return {s1n,s2n,s1,s2,pfx,gs,cs};
+}
+function buildGroups(){
+  const ph=phones();
+  $('groups').innerHTML=S.groups.map((g,i)=>`<div class="row" style="--c:${PAL[i%PAL.length]}">
+   <div><label for="gk${i}">Niveau</label><input type="text" id="gk${i}" data-g="${i}" data-f="k" value="${esc(g.k)}" placeholder="urgence"></div>
+   <div><label for="gn${i}">Nom du helper</label><input type="text" id="gn${i}" data-g="${i}" data-f="n" value="${esc(g.n)}"><div class="eid" id="ge${i}"></div></div>
+   <div><label>Téléphones membres</label><div class="chips">${ph.length?ph.map(p=>`<label><input type="checkbox" data-g="${i}" data-p="${esc(p)}" ${g.m.includes(p)?'checked':''}>${esc(p)}</label>`).join(''):'<span class="hint" style="margin:0">Saisis d\'abord tes téléphones.</span>'}</div></div>
+   <div class="x"><button class="del" data-dg="${i}" aria-label="Retirer ce niveau" ${S.groups.length<2?'disabled':''}>×</button></div></div>`).join('');
+}
+function buildChans(){
+  $('chans').innerHTML=S.chans.map((c,i)=>`<div class="row c">
+   <div><label for="ck${i}">Nom du canal</label><input type="text" id="ck${i}" data-c="${i}" data-f="k" value="${esc(c.k)}" placeholder="mon_canal"></div>
+   <div><label for="cu${i}">À quoi il sert (pour toi)</label><input type="text" id="cu${i}" data-c="${i}" data-f="u" value="${esc(c.u)}"></div>
+   <div class="x"><button class="del" data-dc="${i}" aria-label="Retirer ce canal">×</button></div></div>`).join('');
+}
+function fig(C){
+  const g=C.gs.slice(0,6),n=g.length,ph=phones().slice(0,4),H=360,step=Math.min(64,(H-60)/Math.max(n,1)),top=(H-step*n)/2+step/2;
+  const py=i=>ph.length?(H/2-(ph.length-1)*38+i*76):H/2;
+  let s=`<rect x="8" y="${H/2-42}" width="112" height="84" rx="14" fill="#0389c9"/><text x="64" y="${H/2-14}" text-anchor="middle" font-family="Figtree" font-weight="800" font-size="13" fill="#fff">SCRIPT</text>`;
+  s+=`<text x="64" y="${H/2+6}" text-anchor="middle" font-family="Figtree" font-weight="600" font-size="12" fill="#fff">${esc(C.s1n.slice(0,16))}</text><text x="64" y="${H/2+24}" text-anchor="middle" font-family="JetBrains Mono" font-size="9.5" fill="#d6effb">niveau: …</text>`;
+  g.forEach((x,i)=>{const y=top+i*step;s+=`<path d="M120 ${H/2} C150 ${H/2},150 ${y},178 ${y}" fill="none" stroke="${x.c}" stroke-width="2.5"/>`;
+   s+=`<rect x="178" y="${y-20}" width="132" height="40" rx="10" fill="${x.c}" fill-opacity=".14" stroke="${x.c}" stroke-width="2"/><text x="244" y="${y-3}" text-anchor="middle" font-family="Figtree" font-weight="700" font-size="12.5" style="fill:var(--ink)">${esc(x.k.slice(0,16))}</text><text x="244" y="${y+12}" text-anchor="middle" font-family="JetBrains Mono" font-size="8.5" style="fill:var(--mute)">notify.${esc((C.pfx+x.k).slice(0,20))}</text>`;
+   (ph.length?ph:['tel']).forEach((p,j)=>{if(!ph.length||x.m.includes(p))s+=`<line x1="310" y1="${y}" x2="356" y2="${py(j)}" stroke="${x.c}" stroke-width="1.6" stroke-opacity=".7"/>`})});
+  (ph.length?ph:['ton_telephone']).forEach((p,j)=>{const y=py(j);s+=`<rect x="356" y="${y-26}" width="34" height="52" rx="7" fill="#16191d"/><rect x="359" y="${y-21}" width="28" height="40" rx="3" fill="#41b6f0"/><text x="373" y="${y+40}" text-anchor="middle" font-family="JetBrains Mono" font-size="8.5" style="fill:var(--mute)">${esc(p.slice(0,12))}</text>`});
+  $('fig').innerHTML=s;
+}
+function render(){
+  const C=cfg();
+  set('.o-s1id','script.'+C.s1);set('.o-s2id','script.'+C.s2);set('.o-s1sid',C.s1);set('.o-s2sid',C.s2);set('.o-s1n',C.s1n);set('.o-s2n',C.s2n);set('.o-pfx',C.pfx);
+  $('s1id').placeholder=slug(C.s1n)||'notification_generique';$('s2id').placeholder=slug(C.s2n)||'effacer_notification';
+  C.gs.forEach((g,i)=>{const n=$('gn'+i);if(!n)return;n.placeholder=g.n;const want=C.pfx+g.k,got=slug(g.n);$('ge'+i).innerHTML=`ID : <code>notify.${esc(want)}</code>`+(got!==want?` <span class="bad">— HA proposera notify.${esc(got)} : corrige l'ID</span>`:'')});
+  const nv=C.gs.map(g=>'          - '+g.k).join('\n'),cv=(C.cs.length?C.cs:[{k:'default'}]).map(c=>'          - '+c.k).join('\n');
+  const tp=t=>$(t).textContent.replace('@@NIVEAUX@@',nv).replace('@@CANAUX@@',cv).split('@@PREFIX@@').join(C.pfx);
+  set('.o-y1',tp('t1').replace('@@ALIAS@@',C.s1n));set('.o-y2',tp('t2').replace('@@ALIAS@@',C.s2n));
+  const ph=phones();
+  $('glist').innerHTML=C.gs.map(g=>`<div style="--c:${g.c}"><b>Nom</b> : <span class="val">${esc(g.n)}</span> · <b>ID</b> : <span class="val">notify.${esc(C.pfx+g.k)}</span><br><b>Membres</b> : ${g.m.filter(m=>ph.includes(m)).length?g.m.filter(m=>ph.includes(m)).map(m=>`<span class="val">notify.mobile_app_${esc(m)}</span>`).join(' '):'<span class="bad">aucun téléphone coché</span>'}</div>`).join('');
+  const lv0=C.gs[0]?C.gs[0].k:'information',lvA=(C.gs.find(g=>/crit|alarm|urg/.test(g.k))||C.gs[C.gs.length-1]||{k:'alarme'}).k;
+  $('chtests').innerHTML=C.cs.map(c=>`<div class="code"><span class="lab">Canal ${esc(c.k)}${c.u?' — '+esc(c.u):''}</span><button class="copy">Copier</button><pre>${esc(`action: script.${C.s1}
+data:
+  niveau: ${lv0}
+  titre: ${yq('Test du canal '+c.k)}
+  message: ${yq('Règle le son de ce canal dans les paramètres du téléphone.')}
+  canal: ${c.k}
+  tag: test-canal-${c.k.replace(/_/g,'-')}`)}</pre></div>`).join('');
+  $('lvtests').innerHTML=C.gs.map(g=>`<div class="code"><span class="lab" style="background:${g.c}">Test ${esc(g.k)}</span><button class="copy">Copier</button><pre>${esc(`action: script.${C.s1}
+data:
+  niveau: ${g.k}
+  titre: ${yq('Test '+g.k)}
+  message: ${yq('Si tu lis ceci, le groupe notify.'+C.pfx+g.k+' fonctionne.')}
+  tag: test-${g.k}`)}</pre></div>`).join('')+`<details><summary>Effacer les tests</summary>${C.gs.map(g=>`<div class="code"><span class="lab">Effacer ${esc(g.k)}</span><button class="copy">Copier</button><pre>${esc(`action: script.${C.s2}
+data:
+  niveau: ${g.k}
+  tag: test-${g.k}`)}</pre></div>`).join('')}</details>`;
+  const ch=C.cs[0]?`\n  canal: ${C.cs[0].k}`:'';
+  $('ex1').textContent=`action: script.${C.s1}
+data:
+  niveau: ${lvA}
+  titre: "Fuite d'eau détectée"
+  message: >-
+    {{ trigger.to_state.attributes.friendly_name }}
+    a détecté de l'eau à {{ now().strftime('%H:%M') }}.
+  icone: mdi:water-alert${ch}
+  tag: fuite-cuisine
+  screen_on: true`;
+  $('ex2').textContent=`action: script.${C.s2}
+data:
+  niveau: ${lvA}
+  tag: fuite-cuisine`;
+  $('ex3').textContent=`action: script.${C.s1}
+data:
+  niveau: ${lvA}
+  titre: "Portail resté ouvert"
+  message: "Le portail est ouvert depuis 10 minutes."
+  icone: mdi:gate-alert
+  tag: portail-ouvert
+  action1_id: fermer-portail
+  action1_titre: FERMER`;
+  $('ex4').textContent=`alias: "Réaction bouton - Fermer portail"
+triggers:
+  - trigger: event
+    event_type: mobile_app_notification_action
+    event_data:
+      action: fermer-portail
+actions:
+  - action: cover.close_cover
+    target:
+      entity_id: cover.mon_portail
+  - action: script.${C.s2}
+    data:
+      niveau: ${lvA}
+      tag: portail-ouvert
+mode: single`;
+  fig(C);
+  try{localStorage.setItem('tutoNotif1',JSON.stringify(S));localStorage.setItem('tutoNotifN',JSON.stringify(['s1n','s2n','s1id','s2id','pfx'].map(i=>$(i).value)))}catch(e){}
+}
+try{const v=JSON.parse(localStorage.getItem('tutoNotifN')||'null');if(v)['s1n','s2n','s1id','s2id','pfx'].forEach((i,j)=>$(i).value=v[j]||'')}catch(e){}
+$('phones').value=S.phones;
+buildGroups();buildChans();
+['s1n','s2n','s1id','s2id','pfx'].forEach(i=>$(i).addEventListener('input',render));
+$('phones').addEventListener('input',()=>{S.phones=$('phones').value;buildGroups();render()});
+$('groups').addEventListener('input',e=>{const t=e.target,i=+t.dataset.g;if(t.dataset.f){S.groups[i][t.dataset.f]=t.value;render()}});
+$('groups').addEventListener('change',e=>{const t=e.target;if(t.dataset.p){const g=S.groups[+t.dataset.g];g.m=t.checked?[...new Set([...g.m,t.dataset.p])]:g.m.filter(x=>x!==t.dataset.p);render()}});
+$('groups').addEventListener('click',e=>{const b=e.target.closest('[data-dg]');if(b&&S.groups.length>1){S.groups.splice(+b.dataset.dg,1);buildGroups();render()}});
+$('addG').addEventListener('click',()=>{S.groups.push({k:'',n:'',m:[]});buildGroups();render();$('gk'+(S.groups.length-1)).focus()});
+$('chans').addEventListener('input',e=>{const t=e.target;if(t.dataset.f){S.chans[+t.dataset.c][t.dataset.f]=t.value;render()}});
+$('chans').addEventListener('click',e=>{const b=e.target.closest('[data-dc]');if(b){S.chans.splice(+b.dataset.dc,1);buildChans();render()}});
+$('addC').addEventListener('click',()=>{S.chans.push({k:'',u:''});buildChans();render();$('ck'+(S.chans.length-1)).focus()});
+function mode(y){document.body.classList.toggle('isY',y);$('mW').setAttribute('aria-pressed',!y);$('mY').setAttribute('aria-pressed',y);try{localStorage.setItem('tutoNotifM',y?'Y':'W')}catch(e){}}
+$('mW').addEventListener('click',()=>mode(false));$('mY').addEventListener('click',()=>mode(true));
+try{if(localStorage.getItem('tutoNotifM')==='Y')mode(true)}catch(e){}
+document.addEventListener('click',async e=>{const b=e.target.closest('.copy');if(!b)return;const t=b.parentElement.querySelector('pre').textContent;
+  try{await navigator.clipboard.writeText(t);b.textContent='Copié ✓'}catch(err){const r=document.createRange();r.selectNodeContents(b.parentElement.querySelector('pre'));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Sélectionné : Ctrl+C'}
+  setTimeout(()=>b.textContent='Copier',1800)});
+document.querySelectorAll('.stack tbody tr').forEach(r=>[...r.cells].forEach((c,i)=>c.dataset.l=['Problème','Cause','Solution'][i]));
+render();
+}
+</script>
+</body>
+</html>
