@@ -123,8 +123,8 @@ ol.ui{padding-left:1.3em}ol.ui li{margin:7px 0}ol.ui ul{margin:4px 0;padding-lef
 .val{font-family:"JetBrains Mono",monospace;font-size:.9em;background:var(--soft);padding:1px 6px;border-radius:4px;overflow-wrap:anywhere}
 .code{position:relative;margin:18px 0 14px}
 .code pre{background:var(--code);color:var(--codeink);border-radius:12px;padding:22px 18px 18px;margin:0;font:14px/1.6 "JetBrains Mono",monospace;max-height:460px}
-.code .lab{position:absolute;top:-11px;left:14px;font-size:12px;font-weight:700;background:var(--blue);color:#fff;padding:2px 9px;border-radius:6px;max-width:calc(100% - 110px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.copy{position:absolute;top:8px;right:8px;font:600 13px Figtree;padding:8px 12px;min-height:36px;border-radius:8px;border:0;background:#2b3846;color:#fff;cursor:pointer}
+.code .lab{position:absolute;top:-11px;left:14px;font-size:12px;font-weight:700;background:var(--blue);color:#fff;padding:2px 9px;border-radius:6px;max-width:calc(100% - 80px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.copy{position:absolute;top:-17px;right:14px;width:36px;height:36px;padding:0;border-radius:50%;border:2px solid var(--bg);background:var(--blue);color:#fff;cursor:pointer;display:grid;place-items:center;box-shadow:0 4px 12px -4px rgba(3,137,201,.7);transition:transform .15s,background .2s}.copy::before{content:'';width:17px;height:17px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='12' height='12' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='12' height='12' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E") center/contain no-repeat}.copy::after{content:'';position:absolute;inset:-5px;border-radius:50%}.copy:hover{transform:scale(1.08)}.copy.ok{background:#2e7d32}.copy.ok::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E")}.copy .tipx{position:absolute;right:44px;top:50%;transform:translateY(-50%);background:var(--ink);color:var(--bg);font:600 12.5px Figtree;padding:4px 9px;border-radius:6px;white-space:nowrap;pointer-events:none}
 details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:12px}summary{cursor:pointer;font-weight:600;min-height:28px}
 .note{border-left:4px solid var(--blue);background:var(--soft);padding:14px 18px;border-radius:0 10px 10px 0;margin:18px 0}
 .note.w{border-left-color:var(--acc);background:light-dark(#fff2ee,#2a1a15)}
@@ -172,8 +172,8 @@ details{background:var(--card);border:1px solid var(--line);border-radius:12px;p
           <li><span class="k">Enregistrer</span> avec le nom <span class="val o-s1n">Notification générique</span>. Home Assistant crée l'ID à partir du nom : vérifie ensuite dans <span class="k">⋮</span> → <span class="k">Paramètres</span> que l'ID de l'entité est <span class="val o-s1id">script.notification_generique</span>, et corrige-le si besoin.</li>
           <li>Recommence avec le script d'effacement : nom <span class="val o-s2n">Effacer notification</span>, ID <span class="val o-s2id">script.effacer_notification</span>.</li>
         </ol>
-        <div class="code"><span class="lab">Script d'envoi — <span class="o-s1n">Notification générique</span></span><button class="copy">Copier</button><pre class="o-y1"></pre></div>
-        <div class="code"><span class="lab">Script d'effacement — <span class="o-s2n">Effacer notification</span></span><button class="copy">Copier</button><pre class="o-y2"></pre></div>
+        <div class="code"><span class="lab">Script d'envoi — <span class="o-s1n">Notification générique</span></span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre class="o-y1"></pre></div>
+        <div class="code"><span class="lab">Script d'effacement — <span class="o-s2n">Effacer notification</span></span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre class="o-y2"></pre></div>
         <p>Les scripts restent modifiables dans l'éditeur visuel. Ils sont enregistrés dans <code>/config/scripts.yaml</code>.</p>
       </div>
       <div class="pY">
@@ -184,12 +184,12 @@ details{background:var(--card);border:1px solid var(--line);border-radius:12px;p
           <li><span class="k">Outils de développement</span> → <span class="k">YAML</span> → <span class="k">Vérifier la configuration</span>, puis <span class="k">Redémarrer</span> (la première fois seulement).</li>
           <li>Plus tard, après chaque modification d'un fichier du dossier : <span class="k">Outils de développement</span> → <span class="k">YAML</span> → recharger <b>Scripts</b>.</li>
         </ol>
-        <div class="code"><span class="lab">/config/script/<span class="o-s1sid">notification_generique</span>.yaml</span><button class="copy">Copier</button><pre class="o-y1"></pre></div>
-        <div class="code"><span class="lab">/config/script/<span class="o-s2sid">effacer_notification</span>.yaml</span><button class="copy">Copier</button><pre class="o-y2"></pre></div>
+        <div class="code"><span class="lab">/config/script/<span class="o-s1sid">notification_generique</span>.yaml</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre class="o-y1"></pre></div>
+        <div class="code"><span class="lab">/config/script/<span class="o-s2sid">effacer_notification</span>.yaml</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre class="o-y2"></pre></div>
         <div class="code diff"><span class="lab">configuration.yaml — avant / après</span><pre><span class="d">script: !include scripts.yaml</span>
 <span class="a">script ui: !include scripts.yaml
 script yaml: !include_dir_named script/</span></pre></div>
-        <div class="code"><span class="lab">À coller dans configuration.yaml</span><button class="copy">Copier</button><pre>script ui: !include scripts.yaml
+        <div class="code"><span class="lab">À coller dans configuration.yaml</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre>script ui: !include scripts.yaml
 script yaml: !include_dir_named script/</pre></div>
         <p>Les scripts apparaissent dans <span class="k">Paramètres</span> → <span class="k">Scripts</span>, en lecture seule : on les modifie dans le fichier. N'installe pas le même script des deux façons, l'ID serait en double.</p>
       </div>
@@ -230,12 +230,12 @@ script yaml: !include_dir_named script/</pre></div>
         </ol>
       </div>
       <div class="pY"><p>Dans l'éditeur d'automatisation : ⋮ → <span class="k">Modifier en YAML</span>, puis ajoute l'action sous <code>actions:</code>.</p></div>
-      <div class="code"><span class="lab">Exemple : alerte avec tag</span><button class="copy">Copier</button><pre id="ex1"></pre></div>
-      <div class="code"><span class="lab">Effacer cette notification plus tard</span><button class="copy">Copier</button><pre id="ex2"></pre></div>
+      <div class="code"><span class="lab">Exemple : alerte avec tag</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="ex1"></pre></div>
+      <div class="code"><span class="lab">Effacer cette notification plus tard</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="ex2"></pre></div>
       <details><summary>Exemple complet : bouton « FERMER » sur la notification</summary>
         <p>Le script affiche les boutons ; une 2ᵉ automatisation réagit à l'appui grâce à l'évènement <code>mobile_app_notification_action</code>.</p>
-        <div class="code"><span class="lab">Action d'envoi avec boutons</span><button class="copy">Copier</button><pre id="ex3"></pre></div>
-        <div class="code"><span class="lab">Automatisation qui réagit au bouton</span><button class="copy">Copier</button><pre id="ex4"></pre></div>
+        <div class="code"><span class="lab">Action d'envoi avec boutons</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="ex3"></pre></div>
+        <div class="code"><span class="lab">Automatisation qui réagit au bouton</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="ex4"></pre></div>
       </details>
     </div></div>
   </div>
@@ -726,19 +726,19 @@ function render(){
   const ph=phones();
   $('glist').innerHTML=C.gs.map(g=>`<div style="--c:${g.c}"><b>Nom</b> : <span class="val">${esc(g.n)}</span> · <b>ID</b> : <span class="val">notify.${esc(C.pfx+g.k)}</span><br><b>Membres</b> : ${g.m.filter(m=>ph.includes(m)).length?g.m.filter(m=>ph.includes(m)).map(m=>`<span class="val">notify.mobile_app_${esc(m)}</span>`).join(' '):'<span class="bad">aucun téléphone coché</span>'}</div>`).join('');
   const lv0=C.gs[0]?C.gs[0].k:'information',lvA=(C.gs.find(g=>/crit|alarm|urg/.test(g.k))||C.gs[C.gs.length-1]||{k:'alarme'}).k;
-  $('chtests').innerHTML=C.cs.map(c=>`<div class="code"><span class="lab">Canal ${esc(c.k)}${c.u?' — '+esc(c.u):''}</span><button class="copy">Copier</button><pre>${esc(`action: script.${C.s1}
+  $('chtests').innerHTML=C.cs.map(c=>`<div class="code"><span class="lab">Canal ${esc(c.k)}${c.u?' — '+esc(c.u):''}</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre>${esc(`action: script.${C.s1}
 data:
   niveau: ${lv0}
   titre: ${yq('Test du canal '+c.k)}
   message: ${yq('Règle le son de ce canal dans les paramètres du téléphone.')}
   canal: ${c.k}
   tag: test-canal-${c.k.replace(/_/g,'-')}`)}</pre></div>`).join('');
-  $('lvtests').innerHTML=C.gs.map(g=>`<div class="code"><span class="lab" style="background:${g.c}">Test ${esc(g.k)}</span><button class="copy">Copier</button><pre>${esc(`action: script.${C.s1}
+  $('lvtests').innerHTML=C.gs.map(g=>`<div class="code"><span class="lab" style="background:${g.c}">Test ${esc(g.k)}</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre>${esc(`action: script.${C.s1}
 data:
   niveau: ${g.k}
   titre: ${yq('Test '+g.k)}
   message: ${yq('Si tu lis ceci, le groupe notify.'+C.pfx+g.k+' fonctionne.')}
-  tag: test-${g.k}`)}</pre></div>`).join('')+`<details><summary>Effacer les tests</summary>${C.gs.map(g=>`<div class="code"><span class="lab">Effacer ${esc(g.k)}</span><button class="copy">Copier</button><pre>${esc(`action: script.${C.s2}
+  tag: test-${g.k}`)}</pre></div>`).join('')+`<details><summary>Effacer les tests</summary>${C.gs.map(g=>`<div class="code"><span class="lab">Effacer ${esc(g.k)}</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre>${esc(`action: script.${C.s2}
 data:
   niveau: ${g.k}
   tag: test-${g.k}`)}</pre></div>`).join('')}</details>`;
@@ -800,8 +800,9 @@ function mode(y){document.body.classList.toggle('isY',y);$('mW').setAttribute('a
 $('mW').addEventListener('click',()=>mode(false));$('mY').addEventListener('click',()=>mode(true));
 try{if(localStorage.getItem('tutoNotifM')==='Y')mode(true)}catch(e){}
 document.addEventListener('click',async e=>{const b=e.target.closest('.copy');if(!b)return;const t=b.parentElement.querySelector('pre').textContent;
-  try{await navigator.clipboard.writeText(t);b.textContent='Copié ✓'}catch(err){const r=document.createRange();r.selectNodeContents(b.parentElement.querySelector('pre'));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Sélectionné : Ctrl+C'}
-  setTimeout(()=>b.textContent='Copier',1800)});
+  let msg='Copié';try{await navigator.clipboard.writeText(t);b.classList.add('ok')}catch(err){const r=document.createRange();r.selectNodeContents(b.parentElement.querySelector('pre'));const s=getSelection();s.removeAllRanges();s.addRange(r);msg='Sélectionné : Ctrl+C'}
+  b.querySelector('.tipx')?.remove();const tip=document.createElement('span');tip.className='tipx';tip.textContent=msg;b.appendChild(tip);b.setAttribute('aria-label',msg);
+  clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('ok');tip.remove();b.setAttribute('aria-label','Copier le code')},1600)});
 document.querySelectorAll('.stack tbody tr').forEach(r=>[...r.cells].forEach((c,i)=>c.dataset.l=['Problème','Cause','Solution'][i]));
 render();
 }
