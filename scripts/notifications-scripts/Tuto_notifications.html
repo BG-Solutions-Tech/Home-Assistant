@@ -66,7 +66,7 @@ input:focus-visible,button:focus-visible,summary:focus-visible,select:focus-visi
       </div>
       <nav class="toc"><a href="#reglages">Groupes et canaux</a><a href="#e1">1. Prérequis</a><a href="#e2">2. Groupes</a><a href="#e3">3. Scripts</a><a href="#e4">4. Canaux</a><a href="#e5">5. Tester</a><a href="#e6">6. Utilisation</a><a href="#depannage">Dépannage</a></nav>
     </div>
-    <div class="fig" aria-label="Schéma : le script envoie à un groupe par niveau, chaque groupe notifie ses téléphones"><svg id="fig" viewBox="0 0 420 360" role="img"></svg></div>
+    <div class="fig" aria-label="Schéma : le script envoie à un groupe par niveau, chaque groupe notifie ses téléphones"><svg id="fig" viewBox="0 0 640 330" role="img"></svg></div>
   </div>
 </header>
 
@@ -681,7 +681,7 @@ const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const DEF={phones:'',groups:[{k:'information',n:'',m:[]},{k:'avertissement',n:'',m:[]},{k:'critique',n:'',m:[]},{k:'alarme',n:'',m:[]}],chans:[{k:'fuite_eau',u:"Fuite d'eau"},{k:'alarm_incendie',u:'Alarme incendie'},{k:'silencieuse',u:'Sans son'}]};
 let S=JSON.parse(JSON.stringify(DEF));
 try{const s=JSON.parse(localStorage.getItem('tutoNotif1')||'null');if(s&&s.groups)S=s}catch(e){}
-const phones=()=>S.phones.split(',').map(p=>slug(p.replace(/^notify\./,'').replace(/^mobile_app_/,''))).filter(Boolean);
+const phones=()=>[...new Set(S.phones.split(',').map(p=>slug(p).replace(/^notify_/,'').replace(/^mobile_app_/,'')).filter(Boolean))];
 function cfg(){
   const s1n=$('s1n').value.trim()||'Notification générique',s2n=$('s2n').value.trim()||'Effacer notification';
   const s1=slug($('s1id').value.trim()||s1n)||'notification_generique',s2=slug($('s2id').value.trim()||s2n)||'effacer_notification';
@@ -705,15 +705,39 @@ function buildChans(){
    <div class="x"><button class="del" data-dc="${i}" aria-label="Retirer ce canal">×</button></div></div>`).join('');
 }
 function fig(C){
-  const g=C.gs.slice(0,6),n=g.length,ph=phones().slice(0,4),H=360,step=Math.min(64,(H-60)/Math.max(n,1)),top=(H-step*n)/2+step/2;
-  const py=i=>ph.length?(H/2-(ph.length-1)*38+i*76):H/2;
-  let s=`<rect x="8" y="${H/2-42}" width="112" height="84" rx="14" fill="#0389c9"/><text x="64" y="${H/2-14}" text-anchor="middle" font-family="Figtree" font-weight="800" font-size="13" fill="#fff">SCRIPT</text>`;
-  s+=`<text x="64" y="${H/2+6}" text-anchor="middle" font-family="Figtree" font-weight="600" font-size="12" fill="#fff">${esc(C.s1n.slice(0,16))}</text><text x="64" y="${H/2+24}" text-anchor="middle" font-family="JetBrains Mono" font-size="9.5" fill="#d6effb">niveau: …</text>`;
-  g.forEach((x,i)=>{const y=top+i*step;s+=`<path d="M120 ${H/2} C150 ${H/2},150 ${y},178 ${y}" fill="none" stroke="${x.c}" stroke-width="2.5"/>`;
-   s+=`<rect x="178" y="${y-20}" width="132" height="40" rx="10" fill="${x.c}" fill-opacity=".14" stroke="${x.c}" stroke-width="2"/><text x="244" y="${y-3}" text-anchor="middle" font-family="Figtree" font-weight="700" font-size="12.5" style="fill:var(--ink)">${esc(x.k.slice(0,16))}</text><text x="244" y="${y+12}" text-anchor="middle" font-family="JetBrains Mono" font-size="8.5" style="fill:var(--mute)">notify.${esc((C.pfx+x.k).slice(0,20))}</text>`;
-   (ph.length?ph:['tel']).forEach((p,j)=>{if(!ph.length||x.m.includes(p))s+=`<line x1="310" y1="${y}" x2="356" y2="${py(j)}" stroke="${x.c}" stroke-width="1.6" stroke-opacity=".7"/>`})});
-  (ph.length?ph:['ton_telephone']).forEach((p,j)=>{const y=py(j);s+=`<rect x="356" y="${y-26}" width="34" height="52" rx="7" fill="#16191d"/><rect x="359" y="${y-21}" width="28" height="40" rx="3" fill="#41b6f0"/><text x="373" y="${y+40}" text-anchor="middle" font-family="JetBrains Mono" font-size="8.5" style="fill:var(--mute)">${esc(p.slice(0,12))}</text>`});
-  $('fig').innerHTML=s;
+  const g=C.gs.slice(0,7),n=Math.max(g.length,1),ph0=phones(),ph=(ph0.length?ph0:['ton_telephone']).slice(0,5),real=ph0.length>0;
+  const W=600,top=46,rowH=66,H=Math.max(330,top+n*rowH+20),mid=top+(H-top)/2-6;
+  const fit=(t,w,max)=>Math.max(8,Math.min(max,w/(t.length*0.58)));
+  const wrap=(t,m)=>{const w=t.split(/(?<=[ _-])/);const L=[''];w.forEach(x=>{if((L[L.length-1]+x).length>m&&L[L.length-1])L.push(x);else L[L.length-1]+=x});return L.slice(0,2).map((l,i,a)=>i===1&&a.length===2&&t.length>l.length+a[0].length?l.slice(0,m-1)+'…':l)};
+  const gy=i=>top+rowH/2+i*rowH+(H-top-20-n*rowH)/2;
+  const pStep=Math.min(84,(H-top-20)/ph.length),py=j=>top+(H-top-20)/2+(j-(ph.length-1)/2)*pStep;
+  const T=(x,y,t,sz,w,fill,fam)=>`<text x="${x}" y="${y}" text-anchor="middle" font-family="${fam||'Figtree'}" font-weight="${w||600}" font-size="${sz.toFixed(1)}" style="fill:${fill||'var(--ink)'}">${esc(t)}</text>`;
+  let s=`<defs><filter id="sh" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#000" flood-opacity=".18"/></filter></defs>`;
+  s+=T(80,20,'Script',13,700,'var(--mute)')+T(300,20,'Groupes (helpers)',13,700,'var(--mute)')+T(530,20,'Téléphones',13,700,'var(--mute)');
+  g.forEach((x,i)=>{const y=gy(i);
+    s+=`<path d="M150 ${mid} C185 ${mid},180 ${y},215 ${y}" fill="none" stroke="${x.c}" stroke-width="3" stroke-linecap="round"/>`;
+    ph.forEach((p,j)=>{const on=real?x.m.includes(p):false;if(!on&&real)return;const yy=py(j);
+      s+=`<path d="M385 ${y} C430 ${y},450 ${yy},488 ${yy}" fill="none" stroke="${x.c}" stroke-width="2.2" stroke-opacity="${real?.85:.25}" ${real?'':'stroke-dasharray="4 5"'}/>`});
+  });
+  s+=`<g filter="url(#sh)"><rect x="10" y="${mid-50}" width="140" height="100" rx="18" fill="#0389c9"/></g>`;
+  const nm=wrap(C.s1n,15);s+=T(80,mid-22,'SCRIPT',11.5,800,'#d6effb');
+  nm.forEach((l,k)=>s+=T(80,mid+(nm.length===1?2:-6)+k*17,l.trim(),15,700,'#fff'));
+  s+=T(80,mid+36,'script.'+C.s1,fit('script.'+C.s1,124,10),400,'#bfe6f8','JetBrains Mono');
+  g.forEach((x,i)=>{const y=gy(i),id='notify.'+C.pfx+x.k,cnt=real?x.m.filter(m=>ph0.includes(m)).length:null;
+    s+=`<g filter="url(#sh)"><rect x="215" y="${y-25}" width="170" height="50" rx="12" fill="var(--bg)" stroke="${x.c}" stroke-width="2.2"/></g><rect x="215" y="${y-25}" width="170" height="50" rx="12" fill="${x.c}" fill-opacity=".12"/>`;
+    s+=`<circle cx="232" cy="${y-6}" r="5" fill="${x.c}"/>`;
+    s+=`<text x="244" y="${y-1}" font-family="Figtree" font-weight="700" font-size="${fit(x.k,105,15).toFixed(1)}" style="fill:var(--ink)">${esc(x.k)}</text>`;
+    if(cnt!==null)s+=`<text x="377" y="${y-1}" text-anchor="end" font-family="Figtree" font-weight="700" font-size="11" fill="${cnt?x.c:'#d84315'}">${cnt?cnt+' tél.':'vide'}</text>`;
+    s+=`<text x="227" y="${y+15}" font-family="JetBrains Mono" font-size="${fit(id,148,10.5).toFixed(1)}" style="fill:var(--mute)">${esc(id)}</text>`;
+  });
+  ph.forEach((p,j)=>{const y=py(j),L=wrap(p,14);
+    s+=`<g filter="url(#sh)"><rect x="488" y="${y-30}" width="36" height="60" rx="8" fill="#1d232b" stroke="#3a4552" stroke-width="1.5"/></g><rect x="492" y="${y-24}" width="28" height="46" rx="4" fill="${real?'#41b6f0':'#5b6470'}"/><rect x="501" y="${y-28}" width="10" height="2.5" rx="1.2" fill="#3a4552"/>`;
+    s+=`<rect x="496" y="${y-17}" width="20" height="6" rx="2" fill="#fff" fill-opacity=".85"/><rect x="496" y="${y-8}" width="14" height="4" rx="2" fill="#fff" fill-opacity=".55"/>`;
+    L.forEach((l,k)=>s+=`<text x="530" y="${y-4+k*13-(L.length-1)*6}" font-family="JetBrains Mono" font-size="10.5" style="fill:var(--ink)">${esc(l)}</text>`);
+  });
+  if(!real)s+=T(300,H-6,'Ajoute tes téléphones plus bas pour voir les liens',12,500,'var(--mute)');
+  if(C.gs.length>7||ph0.length>5)s+=T(300,H-6,'Schéma limité à 7 niveaux et 5 téléphones',12,500,'var(--mute)');
+  $('fig').setAttribute('viewBox',`0 0 ${W+40} ${H}`);$('fig').innerHTML=s;
 }
 function render(){
   const C=cfg();
