@@ -20,26 +20,15 @@
 
 ## 📚 Les tutos
 
-### 🖥️ Scripts
-*Automatiser des actions réutilisables*
+Tous les tutos sont listés et toujours à jour sur la **[page d'accueil du site](https://bg-solutions-tech.github.io/Home-Assistant/)**.
 
-| Tuto | Description |
-|------|-------------|
-| [**Notifications par niveau**](https://bg-solutions-tech.github.io/Home-Assistant/scripts/notifications-scripts/Tuto_notifications.html) | Des scripts de notification avec différents niveaux d'importance, à appeler depuis toutes tes automatisations. |
+Tu peux aussi parcourir directement les dossiers du dépôt :
 
-### 🧩 Templates
-*Capteurs et tableaux de bord sur mesure*
-
-| Tuto | Description |
-|------|-------------|
-| [**Suivi voiture**](https://bg-solutions-tech.github.io/Home-Assistant/template/Suivi%20voiture%20Home%20Assistant/) | Suis ta voiture dans Home Assistant : position, état et infos utiles réunis dans un seul tableau de bord. |
-
-### 📍 Helpers
-*Entrées et capteurs d'aide*
-
-| Tuto | Description |
-|------|-------------|
-| [**Capteur de zone**](https://bg-solutions-tech.github.io/Home-Assistant/Helpers/Tuto%20capteur%20de%20zone.html) | Crée un capteur de zone pour savoir où se trouve chaque membre de la maison et déclencher tes automatisations. |
+| Catégorie | Contenu | Dossier |
+|-----------|---------|---------|
+| 🖥️ **Scripts** | Actions réutilisables à appeler depuis tes automatisations | [`scripts/`](scripts/) |
+| 🧩 **Templates** | Capteurs et tableaux de bord sur mesure | [`template/`](template/) |
+| 📍 **Helpers** | Entrées et capteurs d'aide | [`Helpers/`](Helpers/) |
 
 ---
 
@@ -47,14 +36,11 @@
 
 ```
 Home-Assistant/
-├── index.html                  ← page d'accueil du site
-├── assets/                     ← logos
-├── scripts/
-│   └── notifications-scripts/
-├── template/
-│   └── Suivi voiture Home Assistant/
-└── Helpers/
-    └── Tuto capteur de zone.html
+├── index.html     ← page d'accueil du site
+├── assets/        ← logos
+├── scripts/       ← tutos scripts
+├── template/      ← tutos templates
+└── Helpers/       ← tutos helpers
 ```
 
 ## 🚀 Comment utiliser un tuto
