@@ -5,7 +5,7 @@
   <img src="assets/logo-bg-solutions-light.svg" alt="BG-Solutions" height="72">
 </picture>
 
-# 🏠 Tutos Home Assistant
+# 🏠 Tutos Home Assistants
 
 **Scripts, templates et helpers prêts à l'emploi pour rendre ta maison plus intelligente.**
 
