@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tuto capteur de présence HA</title>
+<meta name="description" content="Tutoriel Home Assistant en français : créer un capteur binaire de présence (quelqu'un est-il à la maison ?) avec un helper Modèle, par l'interface web ou en YAML, puis l'utiliser dans des automatisations.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111418);--ink:light-dark(#16191d,#e9edf1);--mute:light-dark(#5b6470,#9aa5b1);--line:light-dark(#e3e7ec,#2a3038);--card:light-dark(#f5f7f9,#181c22);--blue:light-dark(#0389c9,#41b6f0);--soft:light-dark(#eaf6fd,#10222e);--acc:#ff6e4a;--ok:#2e7d32;--code:#0f1720;--codeink:#dfe8f1}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1100px;margin:0 auto}
+h1,h2,h3{line-height:1.1;text-wrap:balance;margin:0 0 .5em}h2{font-size:clamp(26px,3.4vw,34px)}h3{font-size:19px;margin-top:1em}
+p{max-width:72ch}code{font-family:"JetBrains Mono",monospace;font-size:.9em;overflow-wrap:anywhere;background:var(--card);padding:1px 5px;border-radius:4px}
+pre{overflow-x:auto}html{scroll-padding-top:72px}a{color:var(--blue)}
+input:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.hero{background:linear-gradient(160deg,var(--soft),var(--bg) 75%)}
+.hgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+.hero h1{font-size:clamp(32px,4.6vw,48px);font-weight:800}
+.lead{font-size:18px;color:var(--mute)}
+.big{background:var(--bg);border:2px solid var(--blue);border-radius:16px;padding:16px 18px;margin-top:18px;box-shadow:0 8px 24px -14px rgba(3,137,201,.6)}
+.big>b{display:block;font-weight:700;margin-bottom:10px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.pair label{font-size:13.5px;font-weight:600;display:block;margin-bottom:4px}
+.pair input{width:100%;font:600 17px Figtree,sans-serif;padding:11px 13px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:50px}
+.pair input#who{font-weight:500;font-size:15px}
+.hint{font-size:13.5px;color:var(--mute);margin-top:6px}
+.fig svg{width:100%;height:auto;display:block}
+.toc{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}.toc a{text-decoration:none;font-weight:600;font-size:14px;padding:8px 14px;border-radius:99px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+@media(max-width:1000px){.hgrid{grid-template-columns:minmax(0,1fr)}}
+.step{display:grid;grid-template-columns:52px minmax(0,1fr);gap:18px;padding-block:28px;border-bottom:1px solid var(--line)}
+.num{width:44px;height:44px;border-radius:50%;background:var(--blue);color:#fff;font:800 20px Figtree;display:grid;place-items:center}
+.mode{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:0 0 0 8px;vertical-align:middle}
+.mode button{font:600 14.5px Figtree;padding:10px 16px;min-height:44px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
+.mode button[aria-pressed=true]{background:var(--blue);color:#fff}
+.sticky{position:sticky;top:0;z-index:4;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)}
+.pY{display:none}body.isY .pY{display:block}body.isY .pW{display:none}
+ol.ui{padding-left:1.3em}ol.ui li{margin:7px 0}ol.ui ul{margin:4px 0;padding-left:1.1em}
+.k{display:inline-block;font-weight:600;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:0 7px}
+.val{font-family:"JetBrains Mono",monospace;font-size:.9em;background:var(--soft);padding:1px 6px;border-radius:4px;overflow-wrap:anywhere}
+.code{position:relative;margin:18px 0 14px}
+.code pre{background:var(--code);color:var(--codeink);border-radius:12px;padding:22px 18px 18px;margin:0;font:14px/1.6 "JetBrains Mono",monospace;max-height:460px}
+.code .lab{position:absolute;top:-11px;left:14px;font-size:12px;font-weight:700;background:var(--blue);color:#fff;padding:2px 9px;border-radius:6px;max-width:calc(100% - 80px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.copy{position:absolute;top:-17px;right:14px;width:36px;height:36px;padding:0;border-radius:50%;border:2px solid var(--bg);background:var(--blue);color:#fff;cursor:pointer;display:grid;place-items:center;box-shadow:0 4px 12px -4px rgba(3,137,201,.7);transition:transform .15s,background .2s}
+.copy::before{content:'';width:17px;height:17px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='12' height='12' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='12' height='12' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E") center/contain no-repeat}
+.copy:hover{transform:scale(1.08)}.copy.ok{background:var(--ok)}
+.copy .tipx{position:absolute;right:44px;top:50%;transform:translateY(-50%);background:var(--ink);color:var(--bg);font:600 12.5px Figtree;padding:4px 9px;border-radius:6px;white-space:nowrap;pointer-events:none}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:12px}summary{cursor:pointer;font-weight:600;min-height:28px}
+.note{border-left:4px solid var(--blue);background:var(--soft);padding:14px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.note.w{border-left-color:var(--acc);background:light-dark(#fff2ee,#2a1a15)}
+.form{display:grid;gap:8px;margin:14px 0}.form div{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;align-items:center}
+.form b{font-size:14px}
+.ex{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin:12px 0}
+.ex div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.ex .t{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--mute)}
+.pill{display:inline-block;font-weight:700;font-size:13px;padding:1px 9px;border-radius:99px;color:#fff}
+.on{background:var(--ok)}.off{background:#6b7682}
+table{width:100%;border-collapse:collapse;margin-top:10px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:14px;color:var(--mute)}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:600px){.step{grid-template-columns:minmax(0,1fr)}.form div{grid-template-columns:minmax(0,1fr);gap:2px}
+table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-weight:600}}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+  <div class="wrap hgrid">
+    <div>
+      <h1>Un capteur « Quelqu'un est à la maison ? » dans Home Assistant</h1>
+      <p class="lead">Un seul helper <b>Modèle de capteur binaire</b> qui passe à <b>Maison</b> dès qu'au moins une personne est à la maison, et à <b>Absent</b> quand tout le monde est parti. Idéal pour éteindre la maison, armer l'alarme ou baisser le chauffage.</p>
+      <div class="big">
+        <b>① Personnalise ton capteur</b>
+        <div class="pair">
+          <div><label for="nm">Nom du capteur</label><input type="text" id="nm" placeholder="Présence à la maison" autocomplete="off"><div class="hint">ID : <code class="o-id">binary_sensor.presence_a_la_maison</code></div></div>
+          <div><label for="who">Personnes à surveiller (facultatif)</label><input type="text" id="who" placeholder="Vide = toutes les personnes" autocomplete="off"><div class="hint">Ex. : <code>person.benoit, person.marie</code>, séparés par des virgules.</div></div>
+        </div>
+        <div class="hint">Tout le code de la page se met à jour pendant que tu tapes.</div>
+      </div>
+      <nav class="toc"><a href="#e1">1. Prérequis</a><a href="#e2">2. Créer</a><a href="#e3">3. Tester</a><a href="#e4">4. Comprendre</a><a href="#e5">5. Automatisations</a><a href="#e6">6. Variantes</a><a href="#depannage">Dépannage</a></nav>
+    </div>
+    <div class="fig" aria-label="Schéma : les personnes alimentent le modèle, qui allume le capteur si au moins une est à la maison"><svg id="fig" viewBox="0 0 640 330" role="img"></svg></div>
+  </div>
+</header>
+
+<section class="band" id="etapes">
+  <div class="wrap">
+    <h2>② Mise en place</h2>
+    <div class="sticky">Affichage des instructions :
+      <div class="mode" role="group" aria-label="Méthode"><button id="mW" aria-pressed="true">Interface web</button><button id="mY" aria-pressed="false">YAML</button></div>
+    </div>
+
+    <div class="step" id="e1"><div class="num">1</div><div>
+      <h2>Prérequis</h2>
+      <ol class="ui">
+        <li>Chaque habitant existe comme <b>personne</b> : <span class="k">Paramètres</span> → <span class="k">Personnes</span>.</li>
+        <li>Chaque personne a au moins un <b>appareil de suivi</b> (ex. son téléphone avec l'app <b>Home Assistant Companion</b>, localisation activée). Sans ça, la personne reste en <span class="val">unknown</span> et ne compte jamais.</li>
+        <li>La zone <b>Maison</b> est bien placée : <span class="k">Paramètres</span> → <span class="k">Zones</span> → <b>Maison</b>, avec un rayon d'au moins 100 m.</li>
+        <li>Vérifie : <span class="k">Outils de développement</span> → <span class="k">États</span>, filtre <span class="val">person.</span> : chaque personne présente doit afficher <span class="val">home</span>.</li>
+        <li class="pY">Un éditeur de fichiers : <span class="k">Paramètres</span> → <span class="k">Modules complémentaires</span> → <b>File editor</b> ou <b>Studio Code Server</b>.</li>
+      </ol>
+    </div></div>
+
+    <div class="step" id="e2"><div class="num">2</div><div>
+      <h2>Créer le capteur</h2>
+      <div class="pW">
+        <ol class="ui">
+          <li><span class="k">Paramètres</span> → <span class="k">Appareils et services</span> → onglet <span class="k">Entrées</span>.</li>
+          <li><span class="k">+ Créer une entrée</span> → <span class="k">Modèle</span> → <span class="k">Modèle de capteur binaire</span>.</li>
+          <li>Remplis le formulaire :</li>
+        </ol>
+        <div class="form">
+          <div><b>Nom</b><span class="val o-nm">Présence à la maison</span></div>
+          <div><b>État</b><span class="val o-tpl"></span></div>
+          <div><b>Classe d'appareil</b><span><span class="val">Présence</span> — affiche <b>Maison</b> / <b>Absent</b> au lieu de Activé / Désactivé</span></div>
+          <div><b>Appareil</b><span>Laisse vide</span></div>
+        </div>
+        <div class="code"><span class="lab">À coller dans le champ « État »</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre class="o-tpl"></pre></div>
+        <ol class="ui" start="4">
+          <li>Regarde l'<b>Aperçu</b> en bas : il doit afficher <b>Maison</b> si quelqu'un est là. La ligne « Ce modèle écoute… Domaine : person » confirme que le capteur se recalcule à chaque changement d'une personne.</li>
+          <li><span class="k">Valider</span>.</li>
+          <li>Ouvre le capteur → ⚙️ <span class="k">Paramètres</span> : vérifie que l'<b>ID de l'entité</b> est <span class="val o-id">binary_sensor.presence_a_la_maison</span>. Change l'<b>icône</b> si tu veux (ex. <span class="val">mdi:home-account</span>).</li>
+        </ol>
+        <div class="note">Pour le modifier plus tard : clique le capteur dans <span class="k">Entrées</span> → ⚙️ → <span class="k">Options Modèle</span>.</div>
+      </div>
+      <div class="pY">
+        <ol class="ui">
+          <li>Ouvre <code>/config/configuration.yaml</code>.</li>
+          <li>Si tu as déjà une section <code>template:</code>, ajoute seulement le bloc <code>- binary_sensor:</code> dessous. Sinon, colle tout le bloc.</li>
+          <li><span class="k">Outils de développement</span> → <span class="k">YAML</span> → <span class="k">Vérifier la configuration</span>.</li>
+          <li>Toujours dans l'onglet <span class="k">YAML</span>, recharge <b>Entités de modèle</b> (pas besoin de redémarrer, sauf si la section <code>template:</code> est nouvelle).</li>
+        </ol>
+        <div class="code"><span class="lab">configuration.yaml</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="yaml"></pre></div>
+        <p>Le <code>unique_id</code> permet de modifier le nom et l'icône depuis l'interface. Le <code>delay_off</code> évite qu'une coupure GPS de quelques secondes fasse croire que tout le monde est parti. Un capteur YAML ne s'édite pas dans <span class="k">Entrées</span> : on le modifie dans le fichier.</p>
+      </div>
+    </div></div>
+
+    <div class="step" id="e3"><div class="num">3</div><div>
+      <h2>Tester</h2>
+      <ol class="ui">
+        <li><span class="k">Outils de développement</span> → onglet <span class="k">Modèle</span>.</li>
+        <li>Efface l'exemple et colle le bloc ci-dessous : le résultat à droite montre qui est là et ce que vaut le capteur.</li>
+        <li>Pour simuler un départ sans bouger : <span class="k">Outils de développement</span> → <span class="k">États</span> → clique une personne → remplace l'état par <span class="val">not_home</span> → <span class="k">Définir l'état</span>. Le capteur passe à <b>Absent</b> si c'était la seule. La vraie position reviendra à la prochaine mise à jour du téléphone.</li>
+      </ol>
+      <div class="code"><span class="lab">Outils de développement → Modèle</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="test"></pre></div>
+    </div></div>
+
+    <div class="step" id="e4"><div class="num">4</div><div>
+      <h2>Comprendre le modèle</h2>
+      <p>Le modèle se lit de gauche à droite, chaque <code>|</code> passe le résultat à l'étape suivante :</p>
+      <div class="form" id="explain"></div>
+      <p>Résultat : <code>True</code> → le capteur est <span class="pill on">Maison</span>, <code>False</code> → <span class="pill off">Absent</span>.</p>
+      <div class="ex">
+        <div><b>Toi et Marie à la maison</b><br><span class="t">2 personnes → 2 &gt; 0</span><br><span class="pill on">Maison</span></div>
+        <div><b>Toi au travail, Marie à la maison</b><br><span class="t">1 personne → 1 &gt; 0</span><br><span class="pill on">Maison</span></div>
+        <div><b>Tout le monde parti</b><br><span class="t">0 personne → 0 &gt; 0 est faux</span><br><span class="pill off">Absent</span></div>
+      </div>
+      <div class="note">L'état <span class="val">home</span> correspond uniquement à la zone <b>Maison</b>. Une personne dans une autre zone (« Travail ») ou hors zone (<span class="val">not_home</span>) n'est pas comptée.</div>
+    </div></div>
+
+    <div class="step" id="e5"><div class="num">5</div><div>
+      <h2>L'utiliser dans des automatisations</h2>
+      <div class="pW">
+        <ol class="ui">
+          <li><span class="k">Paramètres</span> → <span class="k">Automatisations et scènes</span> → <span class="k">+ Créer une automatisation</span> → <span class="k">Créer une nouvelle automatisation</span>.</li>
+          <li>Menu <span class="k">⋮</span> → <span class="k">Modifier en YAML</span>, efface tout et colle un exemple ci-dessous.</li>
+          <li>Adapte les entités (lumières, thermostat…), puis <span class="k">Enregistrer</span>. Tu peux ensuite revenir à l'éditeur visuel.</li>
+        </ol>
+      </div>
+      <div class="pY"><p>Colle ces automatisations dans <code>/config/automations.yaml</code> (chacune commence par <code>- alias:</code>, ajoute le tiret et décale d'un cran), ou crée-les par l'interface avec <span class="k">⋮</span> → <span class="k">Modifier en YAML</span>. Puis recharge <b>Automatisations</b>.</p></div>
+      <h3>Tout le monde est parti → on éteint</h3>
+      <p>Le <code>for: 10 minutes</code> évite de tout couper si quelqu'un sort juste chercher le courrier.</p>
+      <div class="code"><span class="lab">Départ de tout le monde</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="a1"></pre></div>
+      <h3>Premier retour à la maison → on accueille</h3>
+      <div class="code"><span class="lab">Premier arrivé</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="a2"></pre></div>
+      <h3>Comme condition dans une autre automatisation</h3>
+      <p>Pour qu'une automatisation ne se lance que si quelqu'un est là (ou seulement si la maison est vide, avec <code>state: "off"</code>) :</p>
+      <div class="code"><span class="lab">Condition</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="a3"></pre></div>
+      <details><summary>Avec mes scripts de notification par niveau</summary>
+        <p>Si tu utilises le tuto <b>Notifications par niveau</b>, remplace l'action <code>notify</code> de l'exemple « Départ » par :</p>
+        <div class="code"><span class="lab">Action de notification</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="a4"></pre></div>
+      </details>
+    </div></div>
+
+    <div class="step" id="e6"><div class="num">6</div><div>
+      <h2>Variantes utiles</h2>
+      <h3>Compter les personnes présentes</h3>
+      <p>Un <b>Modèle de capteur</b> (pas binaire) qui affiche le nombre de personnes à la maison. Même chemin : <span class="k">+ Créer une entrée</span> → <span class="k">Modèle</span> → <span class="k">Modèle de capteur</span>, unité <span class="val">personnes</span>, classe d'état <span class="val">Mesure</span>.</p>
+      <div class="code"><span class="lab">État du capteur « Personnes à la maison »</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="v1"></pre></div>
+      <h3>Lister qui est là</h3>
+      <div class="code"><span class="lab">État d'un capteur texte (ex. « Marie, Benoit »)</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="v2"></pre></div>
+      <h3>Version courte avec la zone Maison</h3>
+      <p>L'état de <span class="val">zone.home</span> est déjà le nombre de personnes dans la zone. Ce modèle donne le même résultat, mais ne permet pas de choisir les personnes :</p>
+      <div class="code"><span class="lab">Alternative au champ « État »</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre>{{ states('zone.home') | int(0) > 0 }}</pre></div>
+    </div></div>
+  </div>
+</section>
+
+<section class="band" id="depannage" style="background:var(--card)">
+  <div class="wrap">
+    <h2>Dépannage</h2>
+    <table class="stack">
+      <thead><tr><th>Problème</th><th>Cause probable</th><th>Solution</th></tr></thead>
+      <tbody>
+        <tr><td>Toujours <b>Absent</b> alors que je suis là</td><td>La personne n'a pas d'appareil de suivi, ou il est en <code>unknown</code>.</td><td>Vérifie l'état dans <b>États</b>, puis lie le téléphone dans <b>Paramètres → Personnes</b>. Active la localisation en arrière-plan dans l'app.</td></tr>
+        <tr><td>Passe à <b>Absent</b> quelques secondes puis revient</td><td>Le GPS du téléphone « saute » hors de la zone.</td><td>Agrandis le rayon de la zone Maison, ou ajoute <code>delay_off</code> (YAML) / un <code>for:</code> dans tes automatisations.</td></tr>
+        <tr><td>Réagit en retard au départ</td><td>Le téléphone n'envoie sa position que de temps en temps.</td><td>Dans l'app Companion, active le suivi de zone ; ajoute le Wi-Fi ou un routeur comme 2ᵉ appareil de suivi de la personne.</td></tr>
+        <tr><td>Une personne n'est pas comptée</td><td>Avec la liste de personnes, l'ID est mal écrit.</td><td>Copie l'ID exact depuis <b>États</b> (ex. <code>person.marie</code>).</td></tr>
+        <tr><td>Affiche Activé / Désactivé</td><td>Pas de classe d'appareil.</td><td>Options du capteur → <b>Classe d'appareil : Présence</b>.</td></tr>
+        <tr><td>Le capteur YAML n'apparaît pas</td><td>Indentation, ou section <code>template:</code> en double.</td><td><b>Vérifier la configuration</b> ; une seule section <code>template:</code> dans le fichier.</td></tr>
+      </tbody>
+    </table>
+    <footer><p>Syntaxe YAML récente (<code>triggers:</code>, <code>actions:</code>) : Home Assistant 2024.10 ou plus récent. Les noms de menus peuvent légèrement varier selon la version.<br><b>Développé par BG-Solutions</b></p></footer>
+  </div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const slug=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const set=(c,t)=>document.querySelectorAll(c).forEach(e=>e.textContent=t);
+const yq=s=>'"'+s.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"';
+function cfg(){
+  const nm=$('nm').value.trim()||'Présence à la maison';
+  const id=slug(nm)||'presence_a_la_maison';
+  const who=[...new Set($('who').value.split(',').map(p=>p.trim().toLowerCase()).filter(Boolean).map(p=>p.startsWith('person.')?'person.'+slug(p.slice(7)):'person.'+slug(p)).filter(p=>p!=='person.'))];
+  const src=who.length?`expand(${who.map(p=>`'${p}'`).join(', ')})`:'states.person';
+  return {nm,id,who,src,eid:'binary_sensor.'+id};
+}
+function fig(C){
+  const ppl=(C.who.length?C.who:['person.toi','person.conjoint','person.enfant']).slice(0,5);
+  const H=330,top=40,step=Math.min(66,(H-top-30)/ppl.length),py=j=>top+(H-top-20)/2+(j-(ppl.length-1)/2)*step,mid=top+(H-top-20)/2;
+  const st=['home','not_home','home','home','not_home'];
+  let s=`<defs><filter id="sh" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#000" flood-opacity=".18"/></filter></defs>`;
+  const T=(x,y,t,sz,w,f,fam)=>`<text x="${x}" y="${y}" text-anchor="middle" font-family="${fam||'Figtree'}" font-weight="${w||600}" font-size="${sz}" style="fill:${f||'var(--ink)'}">${esc(t)}</text>`;
+  s+=T(90,20,'Personnes',13,700,'var(--mute)')+T(320,20,'Modèle',13,700,'var(--mute)')+T(540,20,'Capteur binaire',13,700,'var(--mute)');
+  ppl.forEach((p,j)=>{const y=py(j),h=st[j]==='home',c=h?'#2e7d32':'#8a949f';
+    s+=`<path d="M170 ${y} C210 ${y},210 ${mid},245 ${mid}" fill="none" stroke="${c}" stroke-width="${h?3:2}" ${h?'':'stroke-dasharray="4 5"'} stroke-linecap="round"/>`;
+    s+=`<g filter="url(#sh)"><rect x="10" y="${y-22}" width="160" height="44" rx="12" fill="var(--bg)" stroke="${c}" stroke-width="2"/></g>`;
+    s+=`<circle cx="32" cy="${y}" r="9" fill="${c}"/><circle cx="32" cy="${y-3}" r="3.2" fill="#fff"/><path d="M26 ${y+6} a6 5 0 0 1 12 0z" fill="#fff"/>`;
+    const n=p.replace('person.','');s+=`<text x="48" y="${y-3}" font-family="Figtree" font-weight="700" font-size="${Math.min(14,110/(n.length*.58)).toFixed(1)}" style="fill:var(--ink)">${esc(n)}</text><text x="48" y="${y+13}" font-family="JetBrains Mono" font-size="10.5" fill="${c}">${h?'home':'not_home'}</text>`;
+  });
+  const n=ppl.filter((p,j)=>st[j]==='home').length;
+  s+=`<g filter="url(#sh)"><rect x="245" y="${mid-56}" width="150" height="112" rx="18" fill="#0389c9"/></g>`;
+  s+=T(320,mid-30,'COMPTE « home »',11,800,'#d6effb')+T(320,mid+8,String(n),34,800,'#fff')+T(320,mid+36,n+' > 0 ?',13,600,'#bfe6f8','JetBrains Mono');
+  s+=`<path d="M395 ${mid} H465" stroke="#2e7d32" stroke-width="3.5" stroke-linecap="round"/><path d="M458 ${mid-7} L467 ${mid} L458 ${mid+7}" fill="none" stroke="#2e7d32" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+  s+=`<g filter="url(#sh)"><rect x="470" y="${mid-56}" width="150" height="112" rx="18" fill="var(--bg)" stroke="#2e7d32" stroke-width="2.5"/></g>`;
+  s+=`<path d="M545 ${mid-38} l-22 18 v24 h44 v-24z" fill="#f5b400"/><rect x="539" y="${mid-8}" width="12" height="12" rx="1.5" fill="var(--bg)"/>`;
+  s+=T(545,mid+26,'Maison',17,800,'#2e7d32');
+  const e=C.eid;s+=T(545,mid+44,e,Math.min(10.5,140/(e.length*.6)).toFixed(1),400,'var(--mute)','JetBrains Mono');
+  s+=T(320,H-8,'Exemple : au moins une personne en « home » → Maison',12,500,'var(--mute)');
+  $('fig').innerHTML=s;
+}
+function render(){
+  const C=cfg(),tpl=`{{ ${C.src} | selectattr('state', 'eq', 'home') | list | count > 0 }}`;
+  set('.o-nm',C.nm);set('.o-id',C.eid);set('.o-tpl',tpl);
+  $('yaml').textContent=`template:
+  - binary_sensor:
+      - name: ${yq(C.nm)}
+        unique_id: ${C.id}
+        device_class: presence
+        icon: >-
+          {{ 'mdi:home-account' if this.state == 'on' else 'mdi:home-outline' }}
+        state: >-
+          ${tpl}
+        delay_off:
+          minutes: 2`;
+  $('test').textContent=`Personnes à la maison : {{ ${C.src} | selectattr('state', 'eq', 'home') | map(attribute='name') | list }}
+Nombre : {{ ${C.src} | selectattr('state', 'eq', 'home') | list | count }}
+Capteur : ${tpl}
+État actuel de ${C.eid} : {{ states('${C.eid}') }}`;
+  const parts=[[C.who.length?`expand(…)`:'states.person',C.who.length?'Prend uniquement les personnes de ta liste.':'Prend toutes les entités person.xxx de Home Assistant.'],
+   ["selectattr('state', 'eq', 'home')","Garde seulement celles dont l'état est égal (eq) à home."],
+   ['list','Transforme le résultat en liste.'],
+   ['count','Compte les éléments de la liste.'],
+   ['> 0','Vrai s\'il y a au moins une personne.']];
+  $('explain').innerHTML=parts.map(p=>`<div><b><code>${esc(p[0])}</code></b><span>${esc(p[1])}</span></div>`).join('');
+  $('a1').textContent=`alias: "Présence - Tout le monde est parti"
+description: "Éteint la maison quand plus personne n'est là"
+triggers:
+  - trigger: state
+    entity_id: ${C.eid}
+    from: "on"
+    to: "off"
+    for:
+      minutes: 10
+actions:
+  - action: light.turn_off
+    target:
+      entity_id: all
+  - action: notify.notify
+    data:
+      title: "Maison vide"
+      message: "Tout le monde est parti, les lumières sont éteintes."
+mode: single`;
+  $('a2').textContent=`alias: "Présence - Premier retour"
+description: "Allume l'entrée si quelqu'un rentre et qu'il fait nuit"
+triggers:
+  - trigger: state
+    entity_id: ${C.eid}
+    from: "off"
+    to: "on"
+conditions:
+  - condition: state
+    entity_id: sun.sun
+    state: below_horizon
+actions:
+  - action: light.turn_on
+    target:
+      entity_id: light.entree
+mode: single`;
+  $('a3').textContent=`conditions:
+  - condition: state
+    entity_id: ${C.eid}
+    state: "on"`;
+  $('a4').textContent=`  - action: script.notification_generique
+    data:
+      niveau: information
+      titre: "Maison vide"
+      message: "Tout le monde est parti, les lumières sont éteintes."
+      icone: mdi:home-export-outline
+      tag: maison-vide`;
+  $('v1').textContent=`{{ ${C.src} | selectattr('state', 'eq', 'home') | list | count }}`;
+  $('v2').textContent=`{{ ${C.src} | selectattr('state', 'eq', 'home') | map(attribute='name') | join(', ') or 'Personne' }}`;
+  fig(C);
+}
+['nm','who'].forEach(i=>$(i).addEventListener('input',render));
+function mode(y){document.body.classList.toggle('isY',y);$('mW').setAttribute('aria-pressed',!y);$('mY').setAttribute('aria-pressed',y)}
+$('mW').addEventListener('click',()=>mode(false));$('mY').addEventListener('click',()=>mode(true));
+document.addEventListener('click',async e=>{const b=e.target.closest('.copy');if(!b)return;const pre=b.parentElement.querySelector('pre'),t=pre.textContent;
+  let msg='Copié';try{await navigator.clipboard.writeText(t);b.classList.add('ok')}catch(err){const r=document.createRange();r.selectNodeContents(pre);const s=getSelection();s.removeAllRanges();s.addRange(r);msg='Sélectionné : Ctrl+C'}
+  b.querySelector('.tipx')?.remove();const tip=document.createElement('span');tip.className='tipx';tip.textContent=msg;b.appendChild(tip);
+  clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('ok');tip.remove()},1600)});
+document.querySelectorAll('.stack tbody tr').forEach(r=>[...r.cells].forEach((c,i)=>c.dataset.l=['Problème','Cause','Solution'][i]));
+render();
+}
+</script>
+</body>
+</html>
