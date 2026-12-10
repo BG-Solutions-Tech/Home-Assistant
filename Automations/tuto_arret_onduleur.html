@@ -75,7 +75,8 @@ input:focus-visible,button:focus-visible,summary:focus-visible,select:focus-visi
 
 <style>
 .rows{display:grid;gap:10px;margin-top:10px}
-.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,150px) max-content 44px 44px;gap:10px;align-items:start;background:var(--bg);border:1px solid var(--line);border-left:6px solid var(--c,#0389c9);border-radius:12px;padding:12px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,200px) max-content 44px 44px;gap:10px;align-items:start;background:var(--bg);border:1px solid var(--line);border-left:6px solid var(--c,#0389c9);border-radius:12px;padding:12px}
+.row .ext{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;border-top:1px dashed var(--line);padding-top:10px}
 .row label{font-size:12.5px;font-weight:600;color:var(--mute);display:block;margin-bottom:3px}
 .row input:disabled{opacity:.75;font-family:'JetBrains Mono',monospace!important;font-size:14px!important}
 .row input[type=text],.row select,.card select,.card input[type=text],.card input[type=number]{width:100%;font:15px Figtree,sans-serif;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
@@ -99,7 +100,7 @@ label.chk,.row label.chk,.ngrid label.chk,.card label.chk{display:inline-flex;al
     <h2>② Tes équipements et ta notification</h2>
     <div class="card" style="background:var(--bg);margin-top:0">
       <h3>Équipements à éteindre, dans l'ordre</h3>
-      <p class="hint" style="margin-top:0">Le premier de la liste s'éteint en premier. Si Home Assistant tourne sur un de ces équipements (VM Proxmox, par exemple), coche <b>HA est dessus</b> : il sera toujours éteint en dernier. Si HA tourne sur sa propre machine, ajoute plutôt <b>Home Assistant</b> : il s'éteindra en tout dernier, après tous les autres.</p>
+      <p class="hint" style="margin-top:0">Le premier de la liste s'éteint en premier. Choisis l'intégration de chaque équipement : Synology, Proxmox, PC Windows, commande SSH, prise connectée ou autre. Si Home Assistant tourne sur un de ces équipements (VM Proxmox, par exemple), coche <b>HA est dessus</b> : il sera toujours éteint en dernier. Si HA tourne sur sa propre machine, ajoute plutôt <b>Home Assistant</b> : il s'éteindra en tout dernier, après tous les autres.</p>
       <div class="rows" id="eqs"></div>
       <button class="add" id="addE">+ Ajouter un équipement</button> <button class="add" id="addHA">+ Ajouter Home Assistant</button>
       <div class="ngrid" style="max-width:420px"><div><label for="gap">Pause entre deux arrêts (secondes)</label><input type="number" id="gap" min="0" max="600"></div></div>
@@ -171,6 +172,9 @@ details{background:var(--card);border:1px solid var(--line);border-radius:12px;p
           <ul>
             <li><b>Synology DSM</b> : fournit un bouton <i>Arrêter</i> pour le NAS. Le compte utilisé doit être administrateur du NAS.</li>
             <li><b>Proxmox VE</b> : fournit un bouton <i>Arrêter</i> par nœud. L'utilisateur Proxmox doit avoir le privilège <code>Sys.PowerMgmt</code> (rôle <b>Administrator</b>), sinon le bouton n'apparaît pas.</li>
+            <li><b>PC Windows</b> : l'application <b>HASS.Agent</b> (reliée à HA par MQTT) avec une commande <i>Shutdown</i>, qui devient un bouton dans HA.</li>
+            <li><b>Linux, TrueNAS, Unraid, ESXi…</b> : une <b>commande SSH</b> lancée par Home Assistant (<code>shell_command</code>). Le tuto génère la configuration à l'étape 3.</li>
+            <li><b>Prise connectée</b> (Shelly, Tasmota, Zigbee…) : coupe le courant d'un appareil sans disque, comme la box ou un écran, pour gagner de l'autonomie.</li>
             <li><b>Home Assistant</b> lui-même : l'action <code>hassio.host_shutdown</code> éteint la machine qui le fait tourner. Elle existe seulement avec <b>Home Assistant OS</b> ou <b>Supervised</b> (pas en Container). Utile si HA est sur son propre matériel (Raspberry Pi, mini-PC) branché sur l'onduleur.</li>
             <li><b>Autre</b> : n'importe quel <code>button</code>, <code>script</code> ou <code>switch</code> qui éteint la machine.</li>
           </ul></li>
@@ -206,6 +210,17 @@ details{background:var(--card);border:1px solid var(--line);border-radius:12px;p
         <li>Clique dessus → engrenage → copie l'<b>ID de l'entité</b> dans le tableau ② plus haut.</li>
       </ol>
       <div class="gl" id="eqlist"></div>
+      <div id="sshblock">
+        <h3>Déclarer les commandes SSH</h3>
+        <ol class="ui">
+          <li>Installe le module complémentaire <b>Terminal &amp; SSH</b> (<span class="k">Paramètres</span> → <span class="k">Modules complémentaires</span> → <span class="k">Boutique</span>) et ouvre-le.</li>
+          <li>Crée une clé dans <code>/config/.ssh</code> (le seul dossier que Home Assistant voit) et envoie-la à chaque serveur. Le mot de passe du serveur est demandé une seule fois.</li>
+          <li>Ajoute les commandes dans <code>/config/configuration.yaml</code>, puis <span class="k">Outils de développement</span> → <span class="k">YAML</span> → <span class="k">Vérifier la configuration</span> → <span class="k">Redémarrer</span>.</li>
+        </ol>
+        <div class="code"><span class="lab">Terminal &amp; SSH — créer et envoyer la clé</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="sshkey"></pre></div>
+        <div class="code"><span class="lab">configuration.yaml — à ajouter</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="sshcfg"></pre></div>
+        <div class="note w">Avec un utilisateur autre que <code>root</code>, la commande passe par <code>sudo</code> : autorise-la sans mot de passe sur le serveur (<code>sudo visudo</code>, ligne <code>monuser ALL=(ALL) NOPASSWD: /sbin/shutdown</code>), sinon elle reste bloquée. Si tu as déjà une section <code>shell_command:</code>, ajoute seulement les lignes en dessous.</div>
+      </div>
       <div class="note w"><b>N'appuie pas sur le bouton pour essayer</b> : il éteint vraiment la machine. On teste en sécurité à l'étape 5.</div>
     </div></div>
 
@@ -290,6 +305,8 @@ footer{color:var(--mute);font-size:14px}
         <tr><td>Home Assistant s'éteint avant les autres</td><td>HA tourne en VM sur un équipement placé trop tôt.</td><td>Coche <b>HA est dessus</b> pour cet équipement : il passe en dernier dans le code.</td></tr>
         <tr><td>L'arrêt d'urgence sur l'autonomie ne se déclenche jamais</td><td>Mauvaise unité : seuil en secondes alors que le capteur est en minutes (ou l'inverse).</td><td>Règle l'unité dans <b>Réglages facultatifs</b> et recolle le code.</td></tr>
         <tr><td>Rien ne part si HA a redémarré pendant la coupure</td><td>Le déclencheur « sur batterie depuis X min » attend un passage de faux à vrai.</td><td>Les déclencheurs <b>batterie faible</b> et <b>autonomie</b> prennent le relais. Ne les retire pas.</td></tr>
+        <tr><td>La commande SSH ne fait rien</td><td>Clé refusée, empreinte du serveur inconnue ou <code>sudo</code> qui demande un mot de passe.</td><td>Lance le test <code>ssh … "echo OK"</code> de l'étape 3 dans Terminal &amp; SSH et corrige jusqu'à voir OK sans mot de passe. Les erreurs s'affichent dans <b>Paramètres → Système → Journaux</b>.</td></tr>
+        <tr><td>Action <code>shell_command.…</code> introuvable</td><td>Home Assistant pas redémarré après l'ajout dans <code>configuration.yaml</code>.</td><td>Vérifie la configuration puis redémarre (un rechargement ne suffit pas).</td></tr>
         <tr><td>Action <code>hassio.host_shutdown</code> introuvable</td><td>Home Assistant installé en Container ou Core : pas de Supervisor.</td><td>Éteins la machine hôte autrement (script SSH, bouton de son intégration) et choisis le type <b>Autre</b>.</td></tr>
         <tr><td>Le code d'état reste <code>unknown</code></td><td>NUT ne joint plus l'onduleur (câble USB, serveur NUT éteint).</td><td>Vérifie l'intégration NUT et que la machine qui fait tourner NUT est bien elle-même sur l'onduleur.</td></tr>
       </tbody>
@@ -306,15 +323,18 @@ const yq=s=>'"'+String(s).replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const set=(c,t)=>document.querySelectorAll(c).forEach(e=>e.textContent=t);
 const PAL=['#0389c9','#f59e0b','#8e24aa','#2e7d32','#00897b','#6d4c41','#e53935'];
-const TYPES={syno:'Synology DSM',pve:'Proxmox VE',ha:'Home Assistant',autre:'Autre'};
+const TYPES={syno:'Synology DSM',pve:'Proxmox VE',hassagent:'PC Windows (HASS.Agent)',ssh:'Commande SSH',prise:'Prise connectée',ha:'Home Assistant',autre:'Autre'};
+const TM={syno:{ph:'button.mon_nas_arreter',nm:'Mon NAS'},pve:{ph:'button.pve_arreter',nm:'Serveur Proxmox'},hassagent:{ph:'button.mon_pc_shutdown',nm:'PC bureau'},ssh:{ph:'arret_mon_serveur',lab:'Nom de la commande (shell_command)',nm:'Serveur TrueNAS'},prise:{ph:'switch.prise_box',lab:'Prise (ID de l\'entité)',nm:'Box internet'},autre:{ph:'button.xxx, script.xxx ou switch.xxx',nm:'Mon équipement'}};
+const sshCmd=q=>(q.cmd||'').trim()||((q.user||'').trim()&&(q.user||'').trim()!=='root'?'sudo shutdown -h now':'shutdown -h now');
+const sshName=q=>'shell_command.'+(slug((q.e||'').replace(/^shell_command\./,''))||'arret_'+(slug(q.n||'')||'serveur'));
 const HAACT='hassio.host_shutdown';
 const DEF={eqs:[{n:'NAS Synology',e:'button.nas_arreter',t:'syno',ha:false},{n:'Serveur Proxmox',e:'button.pve_arreter',t:'pve',ha:true}],gap:'30',nm:'script',sid:'',niv:'',phones:'',ret:true,opt:{icone:'mdi:flash-alert',couleur_led:'yellow',couleur_accent:'yellow',tag:'coupure-onduleur',canal:'ups',priorite:'high',visibilite:'public',sticky:true,screen_on:false}};
 const FIELDS=['ups','dly','thr','stid','auid','unit','alias'];
 let S=JSON.parse(JSON.stringify(DEF));
 try{const s=JSON.parse(localStorage.getItem('tutoOnd1')||'null');if(s&&s.eqs){S=Object.assign(S,s);S.opt=Object.assign({},DEF.opt,s.opt||{})}}catch(e){}
 const phones=()=>[...new Set(S.phones.split(',').map(p=>slug(p).replace(/^notify_/,'').replace(/^mobile_app_/,'')).filter(Boolean))];
-const domOK=e=>/^(button|input_button|script|switch)\.[a-z0-9_]+$/.test(e);
-function act(e){const d=e.split('.')[0];return d==='button'||d==='input_button'?d+'.press':d==='script'?'script.turn_on':d==='switch'?'switch.turn_off':'button.press'}
+const domOK=e=>/^(button|input_button|script|switch|shell_command)\.[a-z0-9_]+$/.test(e);
+function act(e){const d=e.split('.')[0];if(d==='shell_command')return e;return d==='button'||d==='input_button'?d+'.press':d==='script'?'script.turn_on':d==='switch'?'switch.turn_off':'button.press'}
 function cfg(){
   const ups=slug($('ups').value.trim())||'onduleur';
   const st=$('stid').value.trim()||'sensor.'+ups+'_code_d_etat';
@@ -322,7 +342,7 @@ function cfg(){
   const dly=Math.max(1,parseInt($('dly').value)||15),thr=Math.max(1,parseInt($('thr').value)||10);
   const unit=$('unit').value,alias=$('alias').value.trim()||'Onduleur - Arrêt des équipements';
   const gap=Math.max(0,parseInt(S.gap)||0);
-  const all=S.eqs.map((q,i)=>q.t==='ha'?{n:q.n.trim()||'Home Assistant',e:HAACT,t:'ha',ha:false,self:true,c:'#03a9f4',i}:({n:q.n.trim()||'Équipement '+(i+1),e:q.e.trim()||'button.equipement_'+(i+1)+'_arreter',t:q.t,ha:q.ha,c:PAL[i%PAL.length],i}));
+  const all=S.eqs.map((q,i)=>q.t==='ha'?{n:q.n.trim()||'Home Assistant',e:HAACT,t:'ha',ha:false,self:true,c:'#03a9f4',i}:({n:q.n.trim()||'Équipement '+(i+1),e:q.t==='ssh'?sshName(q):(q.e.trim()||'button.equipement_'+(i+1)+'_arreter'),t:q.t,ha:q.ha,host:(q.host||'').trim()||'192.168.1.X',user:(q.user||'').trim()||'root',cmd:sshCmd(q),c:PAL[i%PAL.length],i}));
   const order=[...all.filter(q=>!q.ha&&!q.self),...all.filter(q=>q.ha),...all.filter(q=>q.self)];
   const sid=slug($('sid').value.trim().replace(/^script\./,''))||'notification_generique',niv=slug($('niv').value.trim())||'critique';
   return {ups,st,au,dly,thr,unit,alias,gap,all,order,sid,niv,ph:phones(),nm:S.nm,ret:S.ret};
@@ -354,9 +374,9 @@ function gen1(C){
   const eq=C.order.map((q,k)=>{let b=q.self?`  # ${k+1}. ${q.n} : arrêt de la machine Home Assistant (HA OS / Supervised), toujours en dernier
   - action: ${HAACT}
     continue_on_error: true`:`  # ${k+1}. ${q.n}${q.ha?' (héberge Home Assistant, toujours en dernier)':''}
-  - action: ${act(q.e)}
+  - action: ${act(q.e)}${q.e.startsWith('shell_command.')?'':`
     target:
-      entity_id: ${q.e}
+      entity_id: ${q.e}`}
     continue_on_error: true`;
     if(k<C.order.length-1&&C.gap>0)b+=`
   - delay:
@@ -431,12 +451,15 @@ ${notifY(C,{icone:S.opt.icone?'mdi:power-plug':'',couleur_led:S.opt.couleur_led?
 }
 function buildEqs(){setTimeout(()=>{try{upHA()}catch(e){}});
   $('eqs').innerHTML=S.eqs.map((q,i)=>`<div class="row" style="--c:${PAL[i%PAL.length]}">
-   <div><label for="en${i}">Nom</label><input type="text" id="en${i}" data-e="${i}" data-f="n" value="${esc(q.n)}" placeholder="Mon NAS"></div>
-   <div>${q.t==='ha'?`<label for="ee${i}">Action d'arrêt</label><input type="text" id="ee${i}" value="${HAACT}" disabled>`:`<label for="ee${i}">Bouton d'arrêt (ID de l'entité)</label><input type="text" id="ee${i}" data-e="${i}" data-f="e" value="${esc(q.e)}" placeholder="button.mon_nas_arreter" autocomplete="off">`}<div class="eid" id="ex${i}"></div></div>
+   <div><label for="en${i}">Nom</label><input type="text" id="en${i}" data-e="${i}" data-f="n" value="${esc(q.n)}" placeholder="${(TM[q.t]||TM.autre).nm}"></div>
+   <div>${q.t==='ha'?`<label for="ee${i}">Action d'arrêt</label><input type="text" id="ee${i}" value="${HAACT}" disabled>`:`<label for="ee${i}">${(TM[q.t]||TM.autre).lab||"Bouton d'arrêt (ID de l'entité)"}</label><input type="text" id="ee${i}" data-e="${i}" data-f="e" value="${esc(q.e)}" placeholder="${(TM[q.t]||TM.autre).ph}" autocomplete="off">`}<div class="eid" id="ex${i}"></div></div>
    <div><label for="et${i}">Intégration</label><select id="et${i}" data-e="${i}" data-f="t">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${q.t===k?'selected':''}>${v}</option>`).join('')}</select></div>
    <div>${q.t==='ha'?'<label>&nbsp;</label><span class="hint" style="display:block;margin:0;padding-top:10px">Toujours en dernier</span>':`<label>&nbsp;</label><label class="chk"><input type="checkbox" data-ha="${i}" ${q.ha?'checked':''}> HA est dessus</label>`}</div>
    <div class="x x1"><button class="del" data-up="${i}" aria-label="Monter cet équipement" ${i===0?'disabled':''}>↑</button></div>
-   <div class="x x2"><button class="del" data-de="${i}" aria-label="Retirer cet équipement" ${S.eqs.length<2?'disabled':''}>×</button></div></div>`).join('');
+   <div class="x x2"><button class="del" data-de="${i}" aria-label="Retirer cet équipement" ${S.eqs.length<2?'disabled':''}>×</button></div>${q.t==='ssh'?`
+   <div class="ext"><div><label for="eh${i}">Adresse IP ou nom</label><input type="text" id="eh${i}" data-e="${i}" data-f="host" value="${esc(q.host||'')}" placeholder="192.168.1.20" autocomplete="off"></div>
+   <div><label for="eu${i}">Utilisateur SSH</label><input type="text" id="eu${i}" data-e="${i}" data-f="user" value="${esc(q.user||'')}" placeholder="root" autocomplete="off"></div>
+   <div><label for="ec${i}">Commande d'arrêt</label><input type="text" id="ec${i}" data-e="${i}" data-f="cmd" value="${esc(q.cmd||'')}" placeholder="${esc(sshCmd(q))}" autocomplete="off"><div class="eid">Unraid : <code>powerdown</code> · ESXi : <code>poweroff</code> · Windows (OpenSSH) : <code>shutdown /s /t 0</code></div></div></div>`:''}</div>`).join('');
 }
 function fig(C){
   const eq=C.order.slice(0,6),n=eq.length+1,rowH=58,top=40,H=Math.max(330,top+n*rowH+30),mid=top+(H-top-30)/2+10;
@@ -485,12 +508,14 @@ function render(){
   const hostFlag=S.eqs.find(q=>q.t!=='ha'&&q.ha);
   S.eqs.forEach((q,i)=>{const x=$('ex'+i);if(!x)return;const e=q.e.trim();
     if(q.t==='ha'){x.innerHTML='Home Assistant OS ou Supervised uniquement'+(hostFlag?` <span class="bad">— « ${esc(hostFlag.n||'un équipement')} » héberge déjà HA : il éteindra HA avec lui, retire l'un des deux</span>`:'');return}
-    x.innerHTML=!e?'<span class="bad">À remplir</span>':domOK(e)?`Action : <code>${esc(act(e))}</code>`:'<span class="bad">Doit commencer par button., script. ou switch.</span>'});
+    if(q.t==='ssh'){const ec=$('ec'+i);if(ec)ec.placeholder=sshCmd(Object.assign({},q,{cmd:''}));x.innerHTML=`Action : <code>${esc(sshName(q))}</code>`+(!(q.host||'').trim()?' <span class="bad">— remplis l\'adresse IP</span>':'');return}
+    const pw=q.t==='prise'?' <span class="bad">— coupe le courant net : seulement pour un appareil sans disque (box, écran…)</span>':'';
+    x.innerHTML=!e?'<span class="bad">À remplir</span>':domOK(e)?`Action : <code>${esc(act(e))}</code>`+pw:'<span class="bad">Doit commencer par button., script. ou switch.</span>'});
   const a1=gen1(C),a2=gen2(C),id1=slug(C.alias)||'onduleur_arret',id2=id1+'_retour';
   set('.o-a1',a1);set('.o-a1y',`- id: '${id1}'\n`+ind(a1,2));
   set('.o-a2',a2);set('.o-a2y',`- id: '${id2}'\n`+ind(a2,2));
   $('retOn').hidden=!C.ret;$('retOff').hidden=C.ret;
-  const where={syno:'Appareils → ton NAS → Contrôles → <b>Arrêter</b>',pve:'Appareils → le <b>nœud</b> Proxmox (pas une VM) → Contrôles → <b>Arrêter</b>',autre:'Le bouton, script ou interrupteur qui éteint la machine',ha:'Rien à chercher : c\'est l\'action <b>hassio.host_shutdown</b>, fournie par Home Assistant OS et Supervised'};
+  const where={syno:'Appareils → ton NAS → Contrôles → <b>Arrêter</b>',pve:'Appareils → le <b>nœud</b> Proxmox (pas une VM) → Contrôles → <b>Arrêter</b>',autre:'Le bouton, script ou interrupteur qui éteint la machine',hassagent:'Installe <b>HASS.Agent</b> sur le PC (relié à HA par MQTT), ajoute une commande <b>Shutdown</b> : elle apparaît comme un bouton dans l\'appareil du PC',ssh:'Rien à chercher : c\'est une commande SSH à déclarer (voir ci-dessous)',prise:'Appareils → ta prise → son interrupteur (<b>switch.…</b>). Place-la en dernier, après les machines qu\'elle alimente',ha:'Rien à chercher : c\'est l\'action <b>hassio.host_shutdown</b>, fournie par Home Assistant OS et Supervised'};
   $('eqlist').innerHTML=C.order.map((q,k)=>`<div style="--c:${q.c}"><b>${k+1}. ${esc(q.n)}</b>${q.ha?' · <span class="val">héberge Home Assistant</span>':''} · ${TYPES[q.t]||'Autre'}<br>Où le trouver : ${where[q.t]||where.autre}<br>${q.self?'Action':'ID attendu'} : <span class="val">${esc(q.e)}</span></div>`).join('');
   $('tnotif').textContent=C.nm==='script'?`action: script.${C.sid}
 data:
@@ -517,6 +542,9 @@ data:
     priority: high
     ttl: 0`).join('\n\n# Téléphone suivant : colle et exécute séparément\n');
   $('retTagHint').hidden=!(C.nm==='script'&&String(S.opt.tag||'').trim());
+  const sshs=C.order.filter(q=>q.t==='ssh');$('sshblock').hidden=!sshs.length;
+  if(sshs.length){$('sshkey').textContent=['mkdir -p /config/.ssh','ssh-keygen -t ed25519 -N "" -f /config/.ssh/id_ed25519',...[...new Set(sshs.map(q=>q.user+'@'+q.host))].map(h=>'ssh-copy-id -i /config/.ssh/id_ed25519.pub '+h),'','# Test : doit afficher OK sans demander de mot de passe',...[...new Set(sshs.map(q=>q.user+'@'+q.host))].map(h=>'ssh -i /config/.ssh/id_ed25519 '+h+' "echo OK"')].join('\n');
+    $('sshcfg').textContent='shell_command:\n'+sshs.map(q=>`  # ${q.n}\n  ${q.e.replace('shell_command.','')}: >-\n    ssh -i /config/.ssh/id_ed25519 -o StrictHostKeyChecking=no\n    ${q.user}@${q.host} '${q.cmd.replace(/'/g,"'\\''")}'`).join('\n')}
   fig(C);
   try{localStorage.setItem('tutoOnd1',JSON.stringify(S));localStorage.setItem('tutoOndN',JSON.stringify(FIELDS.map(i=>$(i).value).concat([$('sid').value,$('niv').value])))}catch(e){}
 }
