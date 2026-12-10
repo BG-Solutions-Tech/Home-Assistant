@@ -76,10 +76,15 @@ input:focus-visible,button:focus-visible,summary:focus-visible,select:focus-visi
 <style>
 .rows{display:grid;gap:10px;margin-top:10px}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,200px) max-content 44px 44px;gap:10px;align-items:start;background:var(--bg);border:1px solid var(--line);border-left:6px solid var(--c,#0389c9);border-radius:12px;padding:12px}
-.row .ext{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;border-top:1px dashed var(--line);padding-top:10px}
+.row .ext{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;border-top:1px dashed var(--line);padding-top:10px}
 .row label{font-size:12.5px;font-weight:600;color:var(--mute);display:block;margin-bottom:3px}
 .row input:disabled{opacity:.75;font-family:'JetBrains Mono',monospace!important;font-size:14px!important}
-.row input[type=text],.row select,.card select,.card input[type=text],.card input[type=number]{width:100%;font:15px Figtree,sans-serif;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
+.pwbox{position:relative}.pwbox input{padding-right:48px!important}
+.eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:38px;height:38px;border:0;border-radius:8px;background:transparent;color:var(--mute);cursor:pointer;display:grid;place-items:center}
+.eye:hover{color:var(--blue);background:var(--soft)}
+.eye::before{content:'';width:20px;height:20px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center/contain no-repeat}
+.eye[aria-pressed=true]{color:var(--blue)}.eye[aria-pressed=true]::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.5-7 10-7c2 0 3.7.6 5.1 1.5M22 12s-3.5 7-10 7c-2 0-3.7-.6-5.1-1.5'/%3E%3Cpath d='M9.9 9.9a3 3 0 0 0 4.2 4.2'/%3E%3Cpath d='M3 3l18 18'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.5-7 10-7c2 0 3.7.6 5.1 1.5M22 12s-3.5 7-10 7c-2 0-3.7-.6-5.1-1.5'/%3E%3Cpath d='M9.9 9.9a3 3 0 0 0 4.2 4.2'/%3E%3Cpath d='M3 3l18 18'/%3E%3C/svg%3E")}
+.row input[type=text],.row input[type=password],.row select,.card select,.card input[type=text],.card input[type=number]{width:100%;font:15px Figtree,sans-serif;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
 .chk{white-space:nowrap;display:inline-flex;align-items:center;gap:8px;font:500 14px Figtree;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:6px 12px;min-height:44px;cursor:pointer}
 .chk input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--blue)}
 label.chk,.row label.chk,.ngrid label.chk,.card label.chk{display:inline-flex;align-items:center;gap:8px;margin:0;font:500 14px/1.2 Figtree,system-ui,sans-serif;color:var(--ink)}
@@ -93,6 +98,8 @@ label.chk,.row label.chk,.ngrid label.chk,.card label.chk{display:inline-flex;al
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{font:600 14.5px Figtree;padding:10px 16px;min-height:44px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+#eqs{container-type:inline-size}
+@container (max-width:900px){.row{grid-template-columns:minmax(0,1fr) 44px 44px}.row>div:not(.x){grid-column:1/-1}.row .x{grid-row:1}.row .x1{grid-column:2}.row .x2{grid-column:3}.row>div:first-child{grid-column:1;grid-row:1}}
 @media(max-width:860px){.row{grid-template-columns:minmax(0,1fr) 44px 44px}.row>div:not(.x){grid-column:1/-1}.row .x{grid-row:1}.row .x1{grid-column:2}.row .x2{grid-column:3}.row>div:first-child{grid-column:1;grid-row:1}.del{margin-top:20px}}
 </style>
 <section class="band" id="reglages" style="background:var(--card)">
@@ -173,7 +180,7 @@ details{background:var(--card);border:1px solid var(--line);border-radius:12px;p
             <li><b>Synology DSM</b> : fournit un bouton <i>Arrêter</i> pour le NAS. Le compte utilisé doit être administrateur du NAS.</li>
             <li><b>Proxmox VE</b> : fournit un bouton <i>Arrêter</i> par nœud. L'utilisateur Proxmox doit avoir le privilège <code>Sys.PowerMgmt</code> (rôle <b>Administrator</b>), sinon le bouton n'apparaît pas.</li>
             <li><b>PC Windows</b> : l'application <b>HASS.Agent</b> (reliée à HA par MQTT) avec une commande <i>Shutdown</i>, qui devient un bouton dans HA.</li>
-            <li><b>Linux, TrueNAS, Unraid, ESXi…</b> : une <b>commande SSH</b> lancée par Home Assistant (<code>shell_command</code>). Le tuto génère la configuration à l'étape 3.</li>
+            <li><b>Linux, TrueNAS, Unraid, ESXi…</b> : une <b>commande SSH</b> lancée par Home Assistant (<code>shell_command</code>). Connexion par clé (recommandé) ou par identifiant et mot de passe avec l'intégration HACS <b>SSHCommand</b>. Le tuto génère la configuration à l'étape 3.</li>
             <li><b>Prise connectée</b> (Shelly, Tasmota, Zigbee…) : coupe le courant d'un appareil sans disque, comme la box ou un écran, pour gagner de l'autonomie.</li>
             <li><b>Home Assistant</b> lui-même : l'action <code>hassio.host_shutdown</code> éteint la machine qui le fait tourner. Elle existe seulement avec <b>Home Assistant OS</b> ou <b>Supervised</b> (pas en Container). Utile si HA est sur son propre matériel (Raspberry Pi, mini-PC) branché sur l'onduleur.</li>
             <li><b>Autre</b> : n'importe quel <code>button</code>, <code>script</code> ou <code>switch</code> qui éteint la machine.</li>
@@ -210,14 +217,38 @@ details{background:var(--card);border:1px solid var(--line);border-radius:12px;p
         <li>Clique dessus → engrenage → copie l'<b>ID de l'entité</b> dans le tableau ② plus haut.</li>
       </ol>
       <div class="gl" id="eqlist"></div>
+      <div id="sshpw">
+        <h3>Commandes SSH avec identifiant et mot de passe</h3>
+        <p>Home Assistant ne sait pas taper un mot de passe SSH tout seul : il faut l'intégration <b>SSHCommand</b>, qui ajoute l'action <code>ssh_command.exec_command</code>.</p>
+        <ol class="ui">
+          <li>Installe <b>HACS</b> si ce n'est pas déjà fait.</li>
+          <li>HACS → <span class="k">⋮</span> → <span class="k">Dépôts personnalisés</span> → URL <code>AlexxIT/SSHCommand</code>, catégorie <b>Intégration</b> → <span class="k">Ajouter</span>, puis installe <b>SSHCommand</b> et redémarre.</li>
+          <li><span class="k">Paramètres</span> → <span class="k">Appareils et services</span> → <span class="k">+ Ajouter une intégration</span> → <b>SSHCommand</b>.</li>
+          <li>Teste une fois à la main dans <span class="k">Outils de développement</span> → <span class="k">Actions</span> avec la commande <code>echo OK</code> avant de laisser l'automatisation éteindre le serveur.</li>
+        </ol>
+        <div class="pW note w"><b>Le mot de passe est écrit en clair</b> dans l'automatisation (fichier <code>automations.yaml</code>). Utilise un compte dédié qui ne sert qu'à éteindre la machine, ou passe en version <b>YAML</b> pour le ranger dans <code>secrets.yaml</code>. La clé SSH reste la méthode la plus sûre.</div>
+        <div class="pY">
+          <p>En version YAML, le mot de passe est rangé dans <code>secrets.yaml</code> et l'automatisation l'appelle avec <code>!secret</code>. Ne modifie plus cette automatisation par l'éditeur visuel : il remplacerait <code>!secret</code> par le mot de passe en clair.</p>
+          <div class="code"><span class="lab">/config/secrets.yaml — à ajouter</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="sshsec"></pre></div>
+        </div>
+      </div>
       <div id="sshblock">
-        <h3>Déclarer les commandes SSH</h3>
+        <h3>Commandes SSH avec clé</h3>
+        <p>Pour les serveurs réglés sur <b>Clé SSH</b>, Home Assistant se connecte avec une clé : aucun mot de passe n'est écrit dans ta configuration. La clé et sa méthode d'installation se choisissent pour chaque serveur, dans la partie ②.</p>
         <ol class="ui">
           <li>Installe le module complémentaire <b>Terminal &amp; SSH</b> (<span class="k">Paramètres</span> → <span class="k">Modules complémentaires</span> → <span class="k">Boutique</span>) et ouvre-le.</li>
-          <li>Crée une clé dans <code>/config/.ssh</code> (le seul dossier que Home Assistant voit) et envoie-la à chaque serveur. Le mot de passe du serveur est demandé une seule fois.</li>
+          <li id="skStep"></li>
           <li>Ajoute les commandes dans <code>/config/configuration.yaml</code>, puis <span class="k">Outils de développement</span> → <span class="k">YAML</span> → <span class="k">Vérifier la configuration</span> → <span class="k">Redémarrer</span>.</li>
         </ol>
-        <div class="code"><span class="lab">Terminal &amp; SSH — créer et envoyer la clé</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="sshkey"></pre></div>
+        <div class="code"><span class="lab" id="skLab">Terminal &amp; SSH — créer et envoyer la clé</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="sshkey"></pre></div>
+        <div id="skMan" class="note"><b>Où coller la clé publique</b> (la ligne qui commence par <code>ssh-ed25519</code> ou <code>ssh-rsa</code>) :
+          <ul style="margin:6px 0 0">
+            <li><b>TrueNAS</b> : Identifiants → Utilisateurs → ton utilisateur → Modifier → <i>Clé publique SSH</i>.</li>
+            <li><b>Unraid</b> : Utilisateurs → root → <i>SSH authorized keys</i>.</li>
+            <li><b>Synology</b> : en SSH sur le NAS, dans <code>~/.ssh/authorized_keys</code> (droits 700 sur <code>~/.ssh</code>, 600 sur le fichier, 755 max sur ton dossier personnel).</li>
+            <li><b>Linux, Proxmox, ESXi</b> : une ligne de plus dans <code>~/.ssh/authorized_keys</code> de l'utilisateur (ESXi root : <code>/etc/ssh/keys-root/authorized_keys</code>).</li>
+            <li><b>Windows (OpenSSH)</b> : <code>C:\Users\toi\.ssh\authorized_keys</code>, ou <code>C:\ProgramData\ssh\administrators_authorized_keys</code> pour un compte administrateur.</li>
+          </ul></div>
         <div class="code"><span class="lab">configuration.yaml — à ajouter</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="sshcfg"></pre></div>
         <div class="note w">Avec un utilisateur autre que <code>root</code>, la commande passe par <code>sudo</code> : autorise-la sans mot de passe sur le serveur (<code>sudo visudo</code>, ligne <code>monuser ALL=(ALL) NOPASSWD: /sbin/shutdown</code>), sinon elle reste bloquée. Si tu as déjà une section <code>shell_command:</code>, ajoute seulement les lignes en dessous.</div>
       </div>
@@ -306,6 +337,7 @@ footer{color:var(--mute);font-size:14px}
         <tr><td>L'arrêt d'urgence sur l'autonomie ne se déclenche jamais</td><td>Mauvaise unité : seuil en secondes alors que le capteur est en minutes (ou l'inverse).</td><td>Règle l'unité dans <b>Réglages facultatifs</b> et recolle le code.</td></tr>
         <tr><td>Rien ne part si HA a redémarré pendant la coupure</td><td>Le déclencheur « sur batterie depuis X min » attend un passage de faux à vrai.</td><td>Les déclencheurs <b>batterie faible</b> et <b>autonomie</b> prennent le relais. Ne les retire pas.</td></tr>
         <tr><td>La commande SSH ne fait rien</td><td>Clé refusée, empreinte du serveur inconnue ou <code>sudo</code> qui demande un mot de passe.</td><td>Lance le test <code>ssh … "echo OK"</code> de l'étape 3 dans Terminal &amp; SSH et corrige jusqu'à voir OK sans mot de passe. Les erreurs s'affichent dans <b>Paramètres → Système → Journaux</b>.</td></tr>
+        <tr><td>Action <code>ssh_command.exec_command</code> introuvable</td><td>SSHCommand installé par HACS mais pas ajouté dans les intégrations, ou pas de redémarrage.</td><td>Redémarre, puis <b>Paramètres → Appareils et services → Ajouter une intégration → SSHCommand</b>.</td></tr>
         <tr><td>Action <code>shell_command.…</code> introuvable</td><td>Home Assistant pas redémarré après l'ajout dans <code>configuration.yaml</code>.</td><td>Vérifie la configuration puis redémarre (un rechargement ne suffit pas).</td></tr>
         <tr><td>Action <code>hassio.host_shutdown</code> introuvable</td><td>Home Assistant installé en Container ou Core : pas de Supervisor.</td><td>Éteins la machine hôte autrement (script SSH, bouton de son intégration) et choisis le type <b>Autre</b>.</td></tr>
         <tr><td>Le code d'état reste <code>unknown</code></td><td>NUT ne joint plus l'onduleur (câble USB, serveur NUT éteint).</td><td>Vérifie l'intégration NUT et que la machine qui fait tourner NUT est bien elle-même sur l'onduleur.</td></tr>
@@ -327,7 +359,7 @@ const TYPES={syno:'Synology DSM',pve:'Proxmox VE',hassagent:'PC Windows (HASS.Ag
 const TM={syno:{ph:'button.mon_nas_arreter',nm:'Mon NAS'},pve:{ph:'button.pve_arreter',nm:'Serveur Proxmox'},hassagent:{ph:'button.mon_pc_shutdown',nm:'PC bureau'},ssh:{ph:'arret_mon_serveur',lab:'Nom de la commande (shell_command)',nm:'Serveur TrueNAS'},prise:{ph:'switch.prise_box',lab:'Prise (ID de l\'entité)',nm:'Box internet'},autre:{ph:'button.xxx, script.xxx ou switch.xxx',nm:'Mon équipement'}};
 const sshCmd=q=>(q.cmd||'').trim()||((q.user||'').trim()&&(q.user||'').trim()!=='root'?'sudo shutdown -h now':'shutdown -h now');
 const sshName=q=>'shell_command.'+(slug((q.e||'').replace(/^shell_command\./,''))||'arret_'+(slug(q.n||'')||'serveur'));
-const HAACT='hassio.host_shutdown';
+const HAACT='hassio.host_shutdown',PWACT='ssh_command.exec_command';
 const DEF={eqs:[{n:'NAS Synology',e:'button.nas_arreter',t:'syno',ha:false},{n:'Serveur Proxmox',e:'button.pve_arreter',t:'pve',ha:true}],gap:'30',nm:'script',sid:'',niv:'',phones:'',ret:true,opt:{icone:'mdi:flash-alert',couleur_led:'yellow',couleur_accent:'yellow',tag:'coupure-onduleur',canal:'ups',priorite:'high',visibilite:'public',sticky:true,screen_on:false}};
 const FIELDS=['ups','dly','thr','stid','auid','unit','alias'];
 let S=JSON.parse(JSON.stringify(DEF));
@@ -342,7 +374,7 @@ function cfg(){
   const dly=Math.max(1,parseInt($('dly').value)||15),thr=Math.max(1,parseInt($('thr').value)||10);
   const unit=$('unit').value,alias=$('alias').value.trim()||'Onduleur - Arrêt des équipements';
   const gap=Math.max(0,parseInt(S.gap)||0);
-  const all=S.eqs.map((q,i)=>q.t==='ha'?{n:q.n.trim()||'Home Assistant',e:HAACT,t:'ha',ha:false,self:true,c:'#03a9f4',i}:({n:q.n.trim()||'Équipement '+(i+1),e:q.t==='ssh'?sshName(q):(q.e.trim()||'button.equipement_'+(i+1)+'_arreter'),t:q.t,ha:q.ha,host:(q.host||'').trim()||'192.168.1.X',user:(q.user||'').trim()||'root',cmd:sshCmd(q),c:PAL[i%PAL.length],i}));
+  const all=S.eqs.map((q,i)=>q.t==='ha'?{n:q.n.trim()||'Home Assistant',e:HAACT,t:'ha',ha:false,self:true,c:'#03a9f4',i}:({n:q.n.trim()||'Équipement '+(i+1),e:q.t==='ssh'?(q.auth==='pw'?PWACT:sshName(q)):(q.e.trim()||'button.equipement_'+(i+1)+'_arreter'),t:q.t,ha:q.ha,host:(q.host||'').trim()||'192.168.1.X',user:(q.user||'').trim()||'root',cmd:sshCmd(q),key:q.km==='exist'?((q.kp||'').trim()||'/config/.ssh/ma_cle'):'/config/.ssh/id_ed25519',kex:q.km==='exist',man:q.kd==='manual',auth:q.t==='ssh'&&q.auth==='pw'?'pw':'key',pw:q.pw||'',sec:'ssh_'+(slug(q.n||'')||slug(q.host||'')||'serveur'),c:PAL[i%PAL.length],i}));
   const order=[...all.filter(q=>!q.ha&&!q.self),...all.filter(q=>q.ha),...all.filter(q=>q.self)];
   const sid=slug($('sid').value.trim().replace(/^script\./,''))||'notification_generique',niv=slug($('niv').value.trim())||'critique';
   return {ups,st,au,dly,thr,unit,alias,gap,all,order,sid,niv,ph:phones(),nm:S.nm,ret:S.ret};
@@ -368,10 +400,17 @@ function notifY(C,over){
     continue_on_error: true`).join('\n');
 }
 function autoExpr(C){return C.unit==='s'?`{{ (states('${C.au}') | float(0) / 60) | round(0) | int }}`:`{{ states('${C.au}') | float(0) | round(0) | int }}`}
-function gen1(C){
+function gen1(C,Y){
   const thrV=C.unit==='s'?C.thr*60:C.thr;
   const names=C.order.map(q=>q.n).join(', ')||'aucun équipement';
-  const eq=C.order.map((q,k)=>{let b=q.self?`  # ${k+1}. ${q.n} : arrêt de la machine Home Assistant (HA OS / Supervised), toujours en dernier
+  const eq=C.order.map((q,k)=>{let b=q.auth==='pw'?`  # ${k+1}. ${q.n}${q.ha?' (héberge Home Assistant, toujours en dernier)':''} : commande SSH avec mot de passe (SSHCommand)
+  - action: ${PWACT}
+    data:
+      host: ${q.host}
+      user: ${q.user}
+      pass: ${Y?'!secret '+q.sec:yq(q.pw||'TON_MOT_DE_PASSE')}
+      command: ${yq(q.cmd)}
+    continue_on_error: true`:q.self?`  # ${k+1}. ${q.n} : arrêt de la machine Home Assistant (HA OS / Supervised), toujours en dernier
   - action: ${HAACT}
     continue_on_error: true`:`  # ${k+1}. ${q.n}${q.ha?' (héberge Home Assistant, toujours en dernier)':''}
   - action: ${act(q.e)}${q.e.startsWith('shell_command.')?'':`
@@ -452,14 +491,18 @@ ${notifY(C,{icone:S.opt.icone?'mdi:power-plug':'',couleur_led:S.opt.couleur_led?
 function buildEqs(){setTimeout(()=>{try{upHA()}catch(e){}});
   $('eqs').innerHTML=S.eqs.map((q,i)=>`<div class="row" style="--c:${PAL[i%PAL.length]}">
    <div><label for="en${i}">Nom</label><input type="text" id="en${i}" data-e="${i}" data-f="n" value="${esc(q.n)}" placeholder="${(TM[q.t]||TM.autre).nm}"></div>
-   <div>${q.t==='ha'?`<label for="ee${i}">Action d'arrêt</label><input type="text" id="ee${i}" value="${HAACT}" disabled>`:`<label for="ee${i}">${(TM[q.t]||TM.autre).lab||"Bouton d'arrêt (ID de l'entité)"}</label><input type="text" id="ee${i}" data-e="${i}" data-f="e" value="${esc(q.e)}" placeholder="${(TM[q.t]||TM.autre).ph}" autocomplete="off">`}<div class="eid" id="ex${i}"></div></div>
+   <div>${q.t==='ha'||(q.t==='ssh'&&q.auth==='pw')?`<label for="ee${i}">Action d'arrêt</label><input type="text" id="ee${i}" value="${q.t==='ha'?HAACT:PWACT}" disabled>`:`<label for="ee${i}">${(TM[q.t]||TM.autre).lab||"Bouton d'arrêt (ID de l'entité)"}</label><input type="text" id="ee${i}" data-e="${i}" data-f="e" value="${esc(q.e)}" placeholder="${(TM[q.t]||TM.autre).ph}" autocomplete="off">`}<div class="eid" id="ex${i}"></div></div>
    <div><label for="et${i}">Intégration</label><select id="et${i}" data-e="${i}" data-f="t">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${q.t===k?'selected':''}>${v}</option>`).join('')}</select></div>
    <div>${q.t==='ha'?'<label>&nbsp;</label><span class="hint" style="display:block;margin:0;padding-top:10px">Toujours en dernier</span>':`<label>&nbsp;</label><label class="chk"><input type="checkbox" data-ha="${i}" ${q.ha?'checked':''}> HA est dessus</label>`}</div>
    <div class="x x1"><button class="del" data-up="${i}" aria-label="Monter cet équipement" ${i===0?'disabled':''}>↑</button></div>
    <div class="x x2"><button class="del" data-de="${i}" aria-label="Retirer cet équipement" ${S.eqs.length<2?'disabled':''}>×</button></div>${q.t==='ssh'?`
-   <div class="ext"><div><label for="eh${i}">Adresse IP ou nom</label><input type="text" id="eh${i}" data-e="${i}" data-f="host" value="${esc(q.host||'')}" placeholder="192.168.1.20" autocomplete="off"></div>
+   <div class="ext"><div><label for="ea${i}">Connexion</label><select id="ea${i}" data-e="${i}" data-f="auth"><option value="key" ${q.auth!=='pw'?'selected':''}>Clé SSH (recommandé)</option><option value="pw" ${q.auth==='pw'?'selected':''}>Identifiant et mot de passe</option></select><div class="eid">${q.auth==='pw'?'Nécessite l\'intégration <b>SSHCommand</b> (HACS).':'Aucun mot de passe dans ta configuration.'}</div></div>
+   <div><label for="eh${i}">Adresse IP ou nom</label><input type="text" id="eh${i}" data-e="${i}" data-f="host" value="${esc(q.host||'')}" placeholder="192.168.1.20" autocomplete="off"></div>
    <div><label for="eu${i}">Utilisateur SSH</label><input type="text" id="eu${i}" data-e="${i}" data-f="user" value="${esc(q.user||'')}" placeholder="root" autocomplete="off"></div>
-   <div><label for="ec${i}">Commande d'arrêt</label><input type="text" id="ec${i}" data-e="${i}" data-f="cmd" value="${esc(q.cmd||'')}" placeholder="${esc(sshCmd(q))}" autocomplete="off"><div class="eid">Unraid : <code>powerdown</code> · ESXi : <code>poweroff</code> · Windows (OpenSSH) : <code>shutdown /s /t 0</code></div></div></div>`:''}</div>`).join('');
+   <div><label for="ec${i}">Commande d'arrêt</label><input type="text" id="ec${i}" data-e="${i}" data-f="cmd" value="${esc(q.cmd||'')}" placeholder="${esc(sshCmd(q))}" autocomplete="off"><div class="eid">Unraid : <code>powerdown</code> · ESXi : <code>poweroff</code> · Windows (OpenSSH) : <code>shutdown /s /t 0</code></div></div>
+   ${q.auth==='pw'?`<div><label for="ew${i}">Mot de passe</label><div class="pwbox"><input type="password" id="ew${i}" data-e="${i}" data-f="pw" value="${esc(q.pw||'')}" placeholder="••••••••" autocomplete="new-password"><button type="button" class="eye" data-eye="ew${i}" aria-label="Afficher le mot de passe" aria-pressed="false" title="Afficher le mot de passe"></button></div><div class="eid">Jamais enregistré dans ce navigateur : à ressaisir si tu recharges la page.</div></div>`:`<div><label for="ek${i}">Clé SSH</label><select id="ek${i}" data-e="${i}" data-f="km"><option value="new" ${q.km!=='exist'?'selected':''}>Nouvelle clé (créée par le tuto)</option><option value="exist" ${q.km==='exist'?'selected':''}>J'ai déjà une clé</option></select></div>
+   ${q.km==='exist'?`<div><label for="ep${i}">Chemin de ta clé privée</label><input type="text" id="ep${i}" data-e="${i}" data-f="kp" value="${esc(q.kp||'')}" placeholder="/config/.ssh/ma_cle" autocomplete="off"><div class="eid">Dans <code>/config/</code>, sinon HA ne la voit pas.</div></div>`:''}
+   <div><label for="ed${i}">Installer la clé sur le serveur</label><select id="ed${i}" data-e="${i}" data-f="kd"><option value="copy" ${q.kd!=='manual'?'selected':''}>Automatiquement (ssh-copy-id)</option><option value="manual" ${q.kd==='manual'?'selected':''}>À la main (coller la clé publique)</option></select><div class="eid">${q.kd==='manual'?'Aucun mot de passe demandé.':'Mot de passe demandé une seule fois.'}</div></div>`}</div>`:''}</div>`).join('');
 }
 function fig(C){
   const eq=C.order.slice(0,6),n=eq.length+1,rowH=58,top=40,H=Math.max(330,top+n*rowH+30),mid=top+(H-top-30)/2+10;
@@ -508,15 +551,15 @@ function render(){
   const hostFlag=S.eqs.find(q=>q.t!=='ha'&&q.ha);
   S.eqs.forEach((q,i)=>{const x=$('ex'+i);if(!x)return;const e=q.e.trim();
     if(q.t==='ha'){x.innerHTML='Home Assistant OS ou Supervised uniquement'+(hostFlag?` <span class="bad">— « ${esc(hostFlag.n||'un équipement')} » héberge déjà HA : il éteindra HA avec lui, retire l'un des deux</span>`:'');return}
-    if(q.t==='ssh'){const ec=$('ec'+i);if(ec)ec.placeholder=sshCmd(Object.assign({},q,{cmd:''}));x.innerHTML=`Action : <code>${esc(sshName(q))}</code>`+(!(q.host||'').trim()?' <span class="bad">— remplis l\'adresse IP</span>':'');return}
+    if(q.t==='ssh'){const ec=$('ec'+i);if(ec)ec.placeholder=sshCmd(Object.assign({},q,{cmd:''}));x.innerHTML=`Action : <code>${esc(q.auth==='pw'?PWACT:sshName(q))}</code>`+(q.auth==='pw'&&!(q.pw||'').trim()?' <span class="bad">— saisis le mot de passe</span>':'')+(!(q.host||'').trim()?' <span class="bad">— remplis l\'adresse IP</span>':'');return}
     const pw=q.t==='prise'?' <span class="bad">— coupe le courant net : seulement pour un appareil sans disque (box, écran…)</span>':'';
     x.innerHTML=!e?'<span class="bad">À remplir</span>':domOK(e)?`Action : <code>${esc(act(e))}</code>`+pw:'<span class="bad">Doit commencer par button., script. ou switch.</span>'});
-  const a1=gen1(C),a2=gen2(C),id1=slug(C.alias)||'onduleur_arret',id2=id1+'_retour';
-  set('.o-a1',a1);set('.o-a1y',`- id: '${id1}'\n`+ind(a1,2));
+  const a1=gen1(C),a1y=gen1(C,true),a2=gen2(C),id1=slug(C.alias)||'onduleur_arret',id2=id1+'_retour';
+  set('.o-a1',a1);set('.o-a1y',`- id: '${id1}'\n`+ind(a1y,2));
   set('.o-a2',a2);set('.o-a2y',`- id: '${id2}'\n`+ind(a2,2));
   $('retOn').hidden=!C.ret;$('retOff').hidden=C.ret;
-  const where={syno:'Appareils → ton NAS → Contrôles → <b>Arrêter</b>',pve:'Appareils → le <b>nœud</b> Proxmox (pas une VM) → Contrôles → <b>Arrêter</b>',autre:'Le bouton, script ou interrupteur qui éteint la machine',hassagent:'Installe <b>HASS.Agent</b> sur le PC (relié à HA par MQTT), ajoute une commande <b>Shutdown</b> : elle apparaît comme un bouton dans l\'appareil du PC',ssh:'Rien à chercher : c\'est une commande SSH à déclarer (voir ci-dessous)',prise:'Appareils → ta prise → son interrupteur (<b>switch.…</b>). Place-la en dernier, après les machines qu\'elle alimente',ha:'Rien à chercher : c\'est l\'action <b>hassio.host_shutdown</b>, fournie par Home Assistant OS et Supervised'};
-  $('eqlist').innerHTML=C.order.map((q,k)=>`<div style="--c:${q.c}"><b>${k+1}. ${esc(q.n)}</b>${q.ha?' · <span class="val">héberge Home Assistant</span>':''} · ${TYPES[q.t]||'Autre'}<br>Où le trouver : ${where[q.t]||where.autre}<br>${q.self?'Action':'ID attendu'} : <span class="val">${esc(q.e)}</span></div>`).join('');
+  const where={syno:'Appareils → ton NAS → Contrôles → <b>Arrêter</b>',pve:'Appareils → le <b>nœud</b> Proxmox (pas une VM) → Contrôles → <b>Arrêter</b>',autre:'Le bouton, script ou interrupteur qui éteint la machine',hassagent:'Installe <b>HASS.Agent</b> sur le PC (relié à HA par MQTT), ajoute une commande <b>Shutdown</b> : elle apparaît comme un bouton dans l\'appareil du PC',ssh:'Rien à chercher : c\'est une commande SSH à déclarer (voir ci-dessous)',sshpw:'Rien à chercher : l\'action <b>ssh_command.exec_command</b> de l\'intégration SSHCommand (voir ci-dessous)',prise:'Appareils → ta prise → son interrupteur (<b>switch.…</b>). Place-la en dernier, après les machines qu\'elle alimente',ha:'Rien à chercher : c\'est l\'action <b>hassio.host_shutdown</b>, fournie par Home Assistant OS et Supervised'};
+  $('eqlist').innerHTML=C.order.map((q,k)=>`<div style="--c:${q.c}"><b>${k+1}. ${esc(q.n)}</b>${q.ha?' · <span class="val">héberge Home Assistant</span>':''} · ${TYPES[q.t]||'Autre'}<br>Où le trouver : ${where[q.auth==='pw'?'sshpw':q.t]||where.autre}<br>${q.self?'Action':'ID attendu'} : <span class="val">${esc(q.e)}</span></div>`).join('');
   $('tnotif').textContent=C.nm==='script'?`action: script.${C.sid}
 data:
   niveau: ${C.niv}
@@ -542,11 +585,26 @@ data:
     priority: high
     ttl: 0`).join('\n\n# Téléphone suivant : colle et exécute séparément\n');
   $('retTagHint').hidden=!(C.nm==='script'&&String(S.opt.tag||'').trim());
-  const sshs=C.order.filter(q=>q.t==='ssh');$('sshblock').hidden=!sshs.length;
-  if(sshs.length){$('sshkey').textContent=['mkdir -p /config/.ssh','ssh-keygen -t ed25519 -N "" -f /config/.ssh/id_ed25519',...[...new Set(sshs.map(q=>q.user+'@'+q.host))].map(h=>'ssh-copy-id -i /config/.ssh/id_ed25519.pub '+h),'','# Test : doit afficher OK sans demander de mot de passe',...[...new Set(sshs.map(q=>q.user+'@'+q.host))].map(h=>'ssh -i /config/.ssh/id_ed25519 '+h+' "echo OK"')].join('\n');
-    $('sshcfg').textContent='shell_command:\n'+sshs.map(q=>`  # ${q.n}\n  ${q.e.replace('shell_command.','')}: >-\n    ssh -i /config/.ssh/id_ed25519 -o StrictHostKeyChecking=no\n    ${q.user}@${q.host} '${q.cmd.replace(/'/g,"'\\''")}'`).join('\n')}
+  const sshs=C.order.filter(q=>q.t==='ssh'&&q.auth!=='pw'),pws=C.order.filter(q=>q.auth==='pw');$('sshpw').hidden=!pws.length;
+  if(pws.length)$('sshsec').textContent='# /config/secrets.yaml\n'+[...new Map(pws.map(q=>[q.sec,q])).values()].map(q=>`${q.sec}: ${yq(q.pw||'TON_MOT_DE_PASSE')}`).join('\n');
+  $('sshblock').hidden=!sshs.length;
+  if(sshs.length){
+    const anyMan=sshs.some(q=>q.man),anyNew=sshs.some(q=>!q.kex);
+    $('skMan').hidden=!anyMan;
+    $('skStep').innerHTML=(anyNew?'Crée la clé dans <code>/config/.ssh</code> (le seul dossier que Home Assistant voit)':'Vérifie que tes clés sont dans <code>/config/</code> et protégées (<code>chmod 600</code>)')+(anyMan?', installe-la sur chaque serveur (automatiquement ou en collant la clé publique, voir la liste plus bas)':', envoie-la à chaque serveur')+', puis lance le test.';
+    $('skLab').textContent='Terminal & SSH — préparer et installer la clé';
+    const L=[],uniq=a=>[...new Set(a)];
+    if(anyNew)L.push('mkdir -p /config/.ssh','ssh-keygen -t ed25519 -N "" -f /config/.ssh/id_ed25519');
+    uniq(sshs.filter(q=>q.kex).map(q=>q.key)).forEach(k=>{L.push('chmod 600 '+k);if(!k.startsWith('/config/'))L.push('# ⚠ Copie d\'abord cette clé dans /config/.ssh/ : HA ne voit pas les autres dossiers')});
+    const cp=uniq(sshs.filter(q=>!q.man).map(q=>q.key+'|'+q.user+'@'+q.host));
+    if(cp.length)L.push('','# Envoi automatique (mot de passe du serveur demandé une fois)',...cp.map(x=>{const[k,h]=x.split('|');return 'ssh-copy-id -i '+k+'.pub '+h}));
+    uniq(sshs.filter(q=>q.man).map(q=>q.key)).forEach(k=>{const hs=uniq(sshs.filter(q=>q.man&&q.key===k).map(q=>q.n));const ex=sshs.find(q=>q.key===k).kex;
+      L.push('','# Clé publique à coller sur : '+hs.join(', '),ex?'ssh-keygen -y -f '+k:'cat '+k+'.pub')});
+    L.push('','# Test : doit afficher OK sans demander de mot de passe',...uniq(sshs.map(q=>'ssh -i '+q.key+' '+q.user+'@'+q.host+' "echo OK"')));
+    $('sshkey').textContent=L.join('\n');
+    $('sshcfg').textContent='shell_command:\n'+sshs.map(q=>`  # ${q.n}\n  ${q.e.replace('shell_command.','')}: >-\n    ssh -i ${q.key} -o StrictHostKeyChecking=no\n    ${q.user}@${q.host} '${q.cmd.replace(/'/g,"'\\''")}'`).join('\n')}
   fig(C);
-  try{localStorage.setItem('tutoOnd1',JSON.stringify(S));localStorage.setItem('tutoOndN',JSON.stringify(FIELDS.map(i=>$(i).value).concat([$('sid').value,$('niv').value])))}catch(e){}
+  try{localStorage.setItem('tutoOnd1',JSON.stringify(S,(k,v)=>k==='pw'?undefined:v));localStorage.setItem('tutoOndN',JSON.stringify(FIELDS.map(i=>$(i).value).concat([$('sid').value,$('niv').value])))}catch(e){}
 }
 function nmode(m){S.nm=m;$('nS').setAttribute('aria-pressed',m==='script');$('nD').setAttribute('aria-pressed',m!=='script');$('nScript').hidden=m!=='script';$('nDirect').hidden=m==='script'}
 try{const v=JSON.parse(localStorage.getItem('tutoOndN')||'null');if(v){FIELDS.forEach((i,j)=>{if(v[j]!=null&&v[j]!=='')$(i).value=v[j]});$('sid').value=v[7]||'';$('niv').value=v[8]||''}}catch(e){}
@@ -559,8 +617,9 @@ $('opts').addEventListener('input',e=>{const t=e.target;if(t.dataset.o&&t.type!=
 $('ret').addEventListener('change',()=>{S.ret=$('ret').checked;render()});
 $('nS').addEventListener('click',()=>{nmode('script');render()});$('nD').addEventListener('click',()=>{nmode('direct');render()});
 $('eqs').addEventListener('input',e=>{const t=e.target;if(t.dataset.f){S.eqs[+t.dataset.e][t.dataset.f]=t.value;render()}});
-$('eqs').addEventListener('change',e=>{const t=e.target;if(t.dataset.ha!==undefined){S.eqs[+t.dataset.ha].ha=t.checked;render()}else if(t.dataset.f){S.eqs[+t.dataset.e][t.dataset.f]=t.value;if(t.dataset.f==='t'){const q=S.eqs[+t.dataset.e];if(t.value==='ha'){q.ha=false;if(!q.n.trim())q.n='Home Assistant'}buildEqs()}render()}});
-$('eqs').addEventListener('click',e=>{const d=e.target.closest('[data-de]'),u=e.target.closest('[data-up]');
+$('eqs').addEventListener('change',e=>{const t=e.target;if(t.dataset.ha!==undefined){S.eqs[+t.dataset.ha].ha=t.checked;render()}else if(t.dataset.f){S.eqs[+t.dataset.e][t.dataset.f]=t.value;if(t.dataset.f==='km'||t.dataset.f==='kd'||t.dataset.f==='auth')buildEqs();if(t.dataset.f==='t'){const q=S.eqs[+t.dataset.e];if(t.value==='ha'){q.ha=false;if(!q.n.trim())q.n='Home Assistant'}buildEqs()}render()}});
+$('eqs').addEventListener('click',e=>{const ey=e.target.closest('[data-eye]');if(ey){const inp=$(ey.dataset.eye),show=inp.type==='password';inp.type=show?'text':'password';ey.setAttribute('aria-pressed',show);const l=show?'Masquer le mot de passe':'Afficher le mot de passe';ey.setAttribute('aria-label',l);ey.title=l;inp.focus();return}
+const d=e.target.closest('[data-de]'),u=e.target.closest('[data-up]');
   if(d&&S.eqs.length>1){S.eqs.splice(+d.dataset.de,1);buildEqs();render()}
   if(u){const i=+u.dataset.up;if(i>0){[S.eqs[i-1],S.eqs[i]]=[S.eqs[i],S.eqs[i-1]];buildEqs();render();$('ee'+(i-1)).focus()}}});
 function upHA(){$('addHA').disabled=S.eqs.some(q=>q.t==='ha')}
