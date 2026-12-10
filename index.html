@@ -91,6 +91,7 @@
   .scripts{--c:var(--ha);--glow:var(--ha)}
   .templates{--c:var(--acc);--glow:var(--acc)}
   .helpers{--c:var(--ok);--glow:var(--ok)}
+  .automations{--c:var(--warn);--glow:var(--warn)}
 
   .soon{
     display:flex;align-items:center;justify-content:center;text-align:center;
@@ -234,6 +235,26 @@
         <p>Affiche qui est présent à la maison et utilise cette info dans tes tableaux de bord et automatisations.</p>
         <span class="path">/Helpers/Tuto_qui_est_a_la_maison</span>
       </a>
+    </div>
+  </section>
+
+  <!-- AUTOMATIONS -->
+  <section class="reveal" style="animation-delay:.54s">
+    <div class="sec-head">
+      <div class="sec-ico" style="background:#2e2210;color:var(--warn)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      </div>
+      <div><h2>Automations</h2><p>Déclencher des actions automatiquement</p></div>
+      <span class="count">1 tuto</span>
+    </div>
+    <div class="grid">
+      <a class="card automations" href="Automations/tuto_arret_onduleur.html">
+        <div class="top"><span class="tag">automation</span><span class="arrow">→</span></div>
+        <h3>Arrêt sur onduleur</h3>
+        <p>Arrête proprement tes équipements quand l'onduleur passe sur batterie, avant la coupure totale.</p>
+        <span class="path">/Automations/tuto_arret_onduleur</span>
+      </a>
+      <div class="soon">D'autres automations arrivent bientôt…</div>
     </div>
   </section>
 
