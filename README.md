@@ -7,7 +7,7 @@
 
 # 🏠 Tutos Home Assistant
 
-**Scripts, templates et helpers prêts à l'emploi pour rendre ta maison plus intelligente.**
+**Scripts, templates, helpers et automations prêts à l'emploi pour rendre ta maison plus intelligente.**
 
 [![Site](https://img.shields.io/badge/Site-bg--solutions--tech.github.io-41bdf5?style=for-the-badge&logo=github)](https://bg-solutions-tech.github.io/Home-Assistant/)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Tutos-18BCF2?style=for-the-badge&logo=homeassistant&logoColor=white)](https://bg-solutions-tech.github.io/Home-Assistant/)
@@ -29,6 +29,7 @@ Tu peux aussi parcourir directement les dossiers du dépôt :
 | 🖥️ **Scripts** | Actions réutilisables à appeler depuis tes automatisations | [`scripts/`](scripts/) |
 | 🧩 **Templates** | Capteurs et tableaux de bord sur mesure | [`template/`](template/) |
 | 📍 **Helpers** | Entrées et capteurs d'aide | [`Helpers/`](Helpers/) |
+| ⚡ **Automations** | Actions déclenchées automatiquement | [`Automations/`](Automations/) |
 
 ---
 
@@ -40,13 +41,14 @@ Home-Assistant/
 ├── assets/        ← logos
 ├── scripts/       ← tutos scripts
 ├── template/      ← tutos templates
-└── Helpers/       ← tutos helpers
+├── Helpers/       ← tutos helpers
+└── Automations/   ← tutos automations
 ```
 
 ## 🚀 Comment utiliser un tuto
 
 1. Ouvre le tuto qui t'intéresse depuis la [page d'accueil](https://bg-solutions-tech.github.io/Home-Assistant/).
-2. Copie le code YAML dans ton Home Assistant (scripts, templates ou helpers selon le cas).
+2. Copie le code YAML dans ton Home Assistant (scripts, templates, helpers ou automations selon le cas).
 3. Adapte les noms d'entités à ta propre installation.
 4. Recharge la configuration ou redémarre Home Assistant.
 
