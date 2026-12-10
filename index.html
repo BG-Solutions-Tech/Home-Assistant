@@ -69,6 +69,7 @@
     display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 36px) / 3);gap:18px;
     overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;
     padding:12px 6px 34px;margin:-12px -6px -22px;scrollbar-width:none;
+    scroll-padding-inline:6px;
     --fl:0px;--fr:0px;
     -webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--fl),#000 calc(100% - var(--fr)),transparent);
             mask-image:linear-gradient(90deg,transparent,#000 var(--fl),#000 calc(100% - var(--fr)),transparent);
@@ -195,7 +196,7 @@
 
     <span class="badge reveal" style="animation-delay:.15s"><span class="dot"></span>bg-solutions-tech.github.io</span>
     <h1 class="reveal" style="animation-delay:.2s">Tutos <span>Home Assistant</span></h1>
-    <p class="lead reveal" style="animation-delay:.25s">Scripts, templates et helpers prêts à l'emploi pour rendre ta maison plus intelligente. Choisis un tuto et lance-toi.</p>
+    <p class="lead reveal" style="animation-delay:.25s">Scripts, templates, entrées et automations prêts à l'emploi pour rendre ta maison plus intelligente. Choisis un tuto et lance-toi.</p>
   </header>
 
   <!-- SCRIPTS -->
@@ -324,8 +325,8 @@
     const update = () => {
       const over = grid.scrollWidth > grid.clientWidth + 2;
       nav.classList.toggle('on', over);
-      prev.disabled = grid.scrollLeft <= 2;
-      next.disabled = grid.scrollLeft + grid.clientWidth >= grid.scrollWidth - 2;
+      prev.disabled = grid.scrollLeft <= 8;
+      next.disabled = grid.scrollLeft + grid.clientWidth >= grid.scrollWidth - 8;
       grid.style.setProperty('--fl', over && !prev.disabled ? '48px' : '0px');
       grid.style.setProperty('--fr', over && !next.disabled ? '48px' : '0px');
     };
