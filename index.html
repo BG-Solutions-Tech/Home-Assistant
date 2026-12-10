@@ -64,7 +64,29 @@
   .sec-head p{color:var(--muted);font-size:.92rem}
   .count{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:.75rem;color:var(--muted);border:1px solid var(--line);padding:4px 10px;border-radius:8px}
 
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+  /* une seule ligne : 3 cartes visibles, défilement horizontal au-delà */
+  .grid{
+    display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 36px) / 3);gap:18px;
+    overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;
+    padding:12px 6px 34px;margin:-12px -6px -22px;scrollbar-width:none;
+    --fl:0px;--fr:0px;
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--fl),#000 calc(100% - var(--fr)),transparent);
+            mask-image:linear-gradient(90deg,transparent,#000 var(--fl),#000 calc(100% - var(--fr)),transparent);
+  }
+  .nav{display:none;margin-left:12px;padding:4px;gap:4px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+  .nav.on{display:flex}
+  .nav button{
+    width:36px;height:36px;border-radius:10px;border:0;background:transparent;color:var(--txt);
+    display:grid;place-items:center;cursor:pointer;transition:background .2s,color .2s,transform .15s;
+  }
+  .nav button svg{width:18px;height:18px}
+  .nav button:hover:not(:disabled){background:rgba(65,189,245,.12);color:var(--ha)}
+  .nav button:active:not(:disabled){transform:scale(.9)}
+  .nav button:disabled{opacity:.25;cursor:default}
+  .grid > *{scroll-snap-align:start}
+  .grid::-webkit-scrollbar{display:none}
+  @media (max-width:900px){.grid{grid-auto-columns:calc((100% - 18px) / 2)}}
+  @media (max-width:600px){.grid{grid-auto-columns:85%}}
 
   .card{
     position:relative;display:flex;flex-direction:column;gap:12px;
@@ -82,8 +104,17 @@
   .card > *{position:relative}
   .card .top{display:flex;align-items:center;justify-content:space-between}
   .tag{font-family:'JetBrains Mono',monospace;font-size:.72rem;padding:4px 10px;border-radius:6px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
-  .arrow{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);transition:.25s}
-  .card:hover .arrow{background:var(--c);border-color:var(--c);color:#06101c;transform:rotate(-45deg)}
+  .arrow{
+    position:relative;width:40px;height:40px;border-radius:12px;overflow:hidden;flex-shrink:0;
+    display:grid;place-items:center;color:var(--muted);
+    background:rgba(255,255,255,.04);border:1px solid var(--line);
+    transition:background .3s,border-color .3s,color .3s,box-shadow .3s;
+  }
+  .arrow svg{position:absolute;width:18px;height:18px;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+  .arrow svg:last-child{transform:translate(-26px,26px)}
+  .card:hover .arrow{background:var(--c);border-color:var(--c);color:#06101c;box-shadow:0 6px 20px -6px var(--c)}
+  .card:hover .arrow svg:first-child{transform:translate(26px,-26px)}
+  .card:hover .arrow svg:last-child{transform:none}
   .card h3{font-size:1.25rem;font-weight:600}
   .card p{color:var(--muted);font-size:.95rem}
   .path{font-family:'JetBrains Mono',monospace;font-size:.72rem;color:#5d6c8c;word-break:break-all;margin-top:auto;padding-top:8px;border-top:1px dashed var(--line)}
@@ -174,11 +205,11 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
       </div>
       <div><h2>Scripts</h2><p>Automatiser des actions réutilisables</p></div>
-      <span class="count">1 tuto</span>
+      <span class="count"></span>
     </div>
     <div class="grid">
       <a class="card scripts" href="scripts/notifications-scripts/tuto_notifications.html">
-        <div class="top"><span class="tag">script</span><span class="arrow">→</span></div>
+        <div class="top"><span class="tag">script</span><span class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg></span></div>
         <h3>Notifications par niveau</h3>
         <p>Des scripts de notification avec différents niveaux d'importance, à appeler depuis toutes tes automatisations.</p>
         <span class="path">/scripts/notifications-scripts/</span>
@@ -194,11 +225,11 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
       </div>
       <div><h2>Templates</h2><p>Capteurs et tableaux de bord sur mesure</p></div>
-      <span class="count">1 tuto</span>
+      <span class="count"></span>
     </div>
     <div class="grid">
       <a class="card templates" href="template/Suivi%20voiture%20Home%20Assistant/Suivi_voiture_Home_Assistant.html">
-        <div class="top"><span class="tag">template</span><span class="arrow">→</span></div>
+        <div class="top"><span class="tag">template</span><span class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg></span></div>
         <h3>Suivi voiture</h3>
         <p>Suis ta voiture dans Home Assistant : position, état et infos utiles réunis dans un seul tableau de bord.</p>
         <span class="path">/template/Suivi voiture Home Assistant/</span>
@@ -207,33 +238,33 @@
     </div>
   </section>
 
-  <!-- HELPERS -->
+  <!-- ENTRÉES -->
   <section class="reveal" style="animation-delay:.46s">
     <div class="sec-head">
       <div class="sec-ico" style="background:#0d2a22;color:var(--ok)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s-8-4.5-8-11.8A8 8 0 0 1 12 2a8 8 0 0 1 8 8.2c0 7.3-8 11.8-8 11.8z"/><circle cx="12" cy="10" r="3"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="6" width="21" height="12" rx="6"/><circle cx="16.5" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg>
       </div>
-      <div><h2>Helpers</h2><p>Entrées et capteurs d'aide</p></div>
-      <span class="count">3 tutos</span>
+      <div><h2>Entrées</h2><p>Helpers et capteurs d'aide</p></div>
+      <span class="count"></span>
     </div>
     <div class="grid">
-      <a class="card helpers" href="Helpers/Tuto%20capteur%20de%20zone.html">
-        <div class="top"><span class="tag">helper</span><span class="arrow">→</span></div>
+      <a class="card helpers" href="Entrees/Tuto%20capteur%20de%20zone.html">
+        <div class="top"><span class="tag">entrée</span><span class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg></span></div>
         <h3>Capteur de zone</h3>
         <p>Crée un capteur de zone pour savoir où se trouve chaque membre de la maison et déclencher tes automatisations.</p>
-        <span class="path">/Helpers/Tuto capteur de zone</span>
+        <span class="path">/Entrees/Tuto capteur de zone</span>
       </a>
-      <a class="card helpers" href="Helpers/Tuto_capteur_de_presence.html">
-        <div class="top"><span class="tag">helper</span><span class="arrow">→</span></div>
+      <a class="card helpers" href="Entrees/Tuto_capteur_de_presence.html">
+        <div class="top"><span class="tag">entrée</span><span class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg></span></div>
         <h3>Capteur de présence</h3>
         <p>Crée un capteur de présence pour savoir si quelqu'un est là et déclencher tes automatisations au bon moment.</p>
-        <span class="path">/Helpers/Tuto_capteur_de_presence</span>
+        <span class="path">/Entrees/Tuto_capteur_de_presence</span>
       </a>
-      <a class="card helpers" href="Helpers/Tuto_qui_est_a_la_maison.html">
-        <div class="top"><span class="tag">helper</span><span class="arrow">→</span></div>
+      <a class="card helpers" href="Entrees/Tuto_qui_est_a_la_maison.html">
+        <div class="top"><span class="tag">entrée</span><span class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg></span></div>
         <h3>Qui est à la maison ?</h3>
         <p>Affiche qui est présent à la maison et utilise cette info dans tes tableaux de bord et automatisations.</p>
-        <span class="path">/Helpers/Tuto_qui_est_a_la_maison</span>
+        <span class="path">/Entrees/Tuto_qui_est_a_la_maison</span>
       </a>
     </div>
   </section>
@@ -245,11 +276,11 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
       </div>
       <div><h2>Automations</h2><p>Déclencher des actions automatiquement</p></div>
-      <span class="count">1 tuto</span>
+      <span class="count"></span>
     </div>
     <div class="grid">
       <a class="card automations" href="Automations/tuto_arret_onduleur.html">
-        <div class="top"><span class="tag">automation</span><span class="arrow">→</span></div>
+        <div class="top"><span class="tag">automation</span><span class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg></span></div>
         <h3>Arrêt sur onduleur</h3>
         <p>Arrête proprement tes équipements quand l'onduleur passe sur batterie, avant la coupure totale.</p>
         <span class="path">/Automations/tuto_arret_onduleur</span>
@@ -278,6 +309,27 @@
       c.style.setProperty('--mx', (e.clientX - r.left) + 'px');
       c.style.setProperty('--my', (e.clientY - r.top) + 'px');
     });
+  });
+  document.querySelectorAll('section').forEach(sec => {
+    const grid = sec.querySelector('.grid'), head = sec.querySelector('.sec-head');
+    const n = grid.querySelectorAll('a.card').length, cnt = sec.querySelector('.count');
+    if (cnt) cnt.textContent = n + (n > 1 ? ' tutos' : ' tuto');
+    const nav = document.createElement('div'); nav.className = 'nav';
+    nav.innerHTML = '<button aria-label="Précédent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button><button aria-label="Suivant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>';
+    head.appendChild(nav);
+    const [prev, next] = nav.querySelectorAll('button');
+    const step = () => grid.querySelector('.grid > *').offsetWidth + 18;
+    prev.onclick = () => grid.scrollBy({left: -step()});
+    next.onclick = () => grid.scrollBy({left: step()});
+    const update = () => {
+      const over = grid.scrollWidth > grid.clientWidth + 2;
+      nav.classList.toggle('on', over);
+      prev.disabled = grid.scrollLeft <= 2;
+      next.disabled = grid.scrollLeft + grid.clientWidth >= grid.scrollWidth - 2;
+      grid.style.setProperty('--fl', over && !prev.disabled ? '48px' : '0px');
+      grid.style.setProperty('--fr', over && !next.disabled ? '48px' : '0px');
+    };
+    grid.addEventListener('scroll', update); window.addEventListener('resize', update); update();
   });
 </script>
 </body>
