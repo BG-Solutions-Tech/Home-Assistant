@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tuto arrêt sur coupure de courant HA</title>
+<meta name="claude:search" content="Tutoriel Home Assistant en français pour éteindre proprement ses serveurs (NAS Synology, Proxmox VE ou autre) quand l'onduleur est sur batterie depuis un certain temps, avec notification. On saisit son onduleur (intégration NUT), ses équipements et sa méthode de notification, et l'automatisation se génère ; chaque étape existe en version interface web ou YAML, avec boutons Copier, schéma et dépannage.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clair, pratique, pas à pas, pour tout utilisateur de Home Assistant
+   IDEA: la chaîne d'une coupure — onduleur sur batterie, attente, notification, arrêt dans l'ordre
+   PICTURE: schéma SVG onduleur → automatisation → notification + équipements numérotés, mis à jour en direct
+   COLOUR and TYPE: blanc, bleu Home Assistant #0389c9, orange alerte ; Figtree + JetBrains Mono
+   LAYOUT: bandeau titre + onduleur + schéma, réglages équipements/notification, étapes avec bascule Interface web / YAML, dépannage */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111418);--ink:light-dark(#16191d,#e9edf1);--mute:light-dark(#5b6470,#9aa5b1);--line:light-dark(#e3e7ec,#2a3038);--card:light-dark(#f5f7f9,#181c22);--blue:light-dark(#0389c9,#41b6f0);--soft:light-dark(#eaf6fd,#10222e);--acc:#ff6e4a;--code:#0f1720;--codeink:#dfe8f1}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1100px;margin:0 auto}
+h1,h2,h3{line-height:1.1;text-wrap:balance;margin:0 0 .5em}h2{font-size:clamp(26px,3.4vw,34px)}h3{font-size:19px;margin-top:1em}
+p{max-width:72ch}code{font-family:"JetBrains Mono",monospace;font-size:.9em;overflow-wrap:anywhere;background:var(--card);padding:1px 5px;border-radius:4px}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}a{color:var(--blue)}
+input:focus-visible,button:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:linear-gradient(160deg,var(--soft),var(--bg) 75%)}
+.hgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+.hero h1{font-size:clamp(32px,4.6vw,48px);font-weight:800}
+.lead{font-size:18px;color:var(--mute)}
+.big{background:var(--bg);border:2px solid var(--blue);border-radius:16px;padding:16px 18px;margin-top:18px;box-shadow:0 8px 24px -14px rgba(3,137,201,.6)}
+.big>b{display:block;font-weight:700;margin-bottom:10px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
+.pair label,.more label{font-size:13.5px;font-weight:600;display:block;margin-bottom:4px}
+.pair input{width:100%;font:600 18px Figtree,sans-serif;padding:11px 13px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:50px}
+.hint{font-size:13.5px;color:var(--mute);margin-top:6px}
+.more{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:12px}
+.more input,.more select{width:100%;font:15px Figtree,sans-serif;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
+.fig svg{width:100%;height:auto;display:block}
+.toc{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}.toc a{flex:none;text-decoration:none;font-weight:600;font-size:14px;padding:8px 14px;border-radius:99px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+@media(max-width:1000px){.hgrid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band hero">
+  <div class="wrap hgrid">
+    <div>
+      <h1>Éteindre proprement ses serveurs lors d'une coupure de courant</h1>
+      <p class="lead">Quand l'onduleur est sur batterie depuis trop longtemps, Home Assistant t'envoie une notification puis éteint tes équipements <b>un par un, dans l'ordre</b> : NAS Synology, serveur Proxmox ou autre. On part de zéro, par l'interface web ou en YAML.</p>
+      <div class="big">
+        <b>① Ton onduleur</b>
+        <div class="pair">
+          <div><label for="ups">Nom de l'onduleur dans HA</label><input type="text" id="ups" placeholder="onduleur" autocomplete="off"><div class="hint">L'appareil créé par l'intégration NUT</div></div>
+          <div><label for="dly">Délai sur batterie (min)</label><input type="number" id="dly" min="1" max="240" placeholder="15"></div>
+          <div><label for="thr">Arrêt d'urgence si autonomie &lt; (min)</label><input type="number" id="thr" min="1" max="120" placeholder="10"></div>
+        </div>
+        <div class="hint">Capteurs utilisés : <code class="o-st">sensor.onduleur_code_d_etat</code> et <code class="o-au">sensor.onduleur_autonomie_de_la_batterie</code></div>
+        <details style="margin-top:12px"><summary>Réglages facultatifs</summary>
+          <div class="more">
+            <div><label for="stid">ID du capteur « Code d'état »</label><input type="text" id="stid" placeholder="sensor.onduleur_code_d_etat"></div>
+            <div><label for="auid">ID du capteur « Autonomie de la batterie »</label><input type="text" id="auid" placeholder="sensor.onduleur_autonomie_de_la_batterie"></div>
+            <div><label for="unit">Unité de l'autonomie</label><select id="unit"><option value="s">secondes (valeur NUT par défaut)</option><option value="min">minutes</option></select><div class="hint">Regarde l'unité affichée sur le capteur.</div></div>
+            <div><label for="alias">Nom de l'automatisation</label><input type="text" id="alias" placeholder="Onduleur - Arrêt des équipements"></div>
+          </div>
+        </details>
+        <div class="hint">Tout le code de la page se met à jour pendant que tu tapes. Tes réglages restent dans ce navigateur.</div>
+      </div>
+      <nav class="toc"><a href="#reglages">Équipements et notification</a><a href="#e1">1. Prérequis</a><a href="#e2">2. Capteurs</a><a href="#e3">3. Boutons</a><a href="#e4">4. Automatisation</a><a href="#e5">5. Tester</a><a href="#e6">6. Retour du courant</a><a href="#depannage">Dépannage</a></nav>
+    </div>
+    <div class="fig" aria-label="Schéma : l'onduleur passe sur batterie, l'automatisation attend, notifie puis éteint les équipements dans l'ordre"><svg id="fig" viewBox="0 0 640 330" role="img"></svg></div>
+  </div>
+</header>
+
+<style>
+.rows{display:grid;gap:10px;margin-top:10px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,150px) max-content 44px 44px;gap:10px;align-items:start;background:var(--bg);border:1px solid var(--line);border-left:6px solid var(--c,#0389c9);border-radius:12px;padding:12px}
+.row label{font-size:12.5px;font-weight:600;color:var(--mute);display:block;margin-bottom:3px}
+.row input:disabled{opacity:.75;font-family:'JetBrains Mono',monospace!important;font-size:14px!important}
+.row input[type=text],.row select,.card select,.card input[type=text],.card input[type=number]{width:100%;font:15px Figtree,sans-serif;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
+.chk{white-space:nowrap;display:inline-flex;align-items:center;gap:8px;font:500 14px Figtree;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:6px 12px;min-height:44px;cursor:pointer}
+.chk input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--blue)}
+label.chk,.row label.chk,.ngrid label.chk,.card label.chk{display:inline-flex;align-items:center;gap:8px;margin:0;font:500 14px/1.2 Figtree,system-ui,sans-serif;color:var(--ink)}
+.del{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;cursor:pointer;margin-top:20px}
+.del:disabled{opacity:.35;cursor:default}
+.add:disabled{opacity:.4;cursor:default}.add{margin-top:10px;font:600 14.5px Figtree;padding:10px 16px;min-height:44px;border-radius:10px;border:2px dashed var(--line);background:transparent;color:var(--blue);cursor:pointer}
+.eid{font-size:12.5px;color:var(--mute);margin-top:4px}.bad{color:#d84315;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:22px}.card h3{margin-top:0}
+.ngrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:10px}
+.ngrid label{font-size:13.5px;font-weight:600;display:block;margin-bottom:4px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{font:600 14.5px Figtree;padding:10px 16px;min-height:44px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+@media(max-width:860px){.row{grid-template-columns:minmax(0,1fr) 44px 44px}.row>div:not(.x){grid-column:1/-1}.row .x{grid-row:1}.row .x1{grid-column:2}.row .x2{grid-column:3}.row>div:first-child{grid-column:1;grid-row:1}.del{margin-top:20px}}
+</style>
+<section class="band" id="reglages" style="background:var(--card)">
+  <div class="wrap">
+    <h2>② Tes équipements et ta notification</h2>
+    <div class="card" style="background:var(--bg);margin-top:0">
+      <h3>Équipements à éteindre, dans l'ordre</h3>
+      <p class="hint" style="margin-top:0">Le premier de la liste s'éteint en premier. Si Home Assistant tourne sur un de ces équipements (VM Proxmox, par exemple), coche <b>HA est dessus</b> : il sera toujours éteint en dernier. Si HA tourne sur sa propre machine, ajoute plutôt <b>Home Assistant</b> : il s'éteindra en tout dernier, après tous les autres.</p>
+      <div class="rows" id="eqs"></div>
+      <button class="add" id="addE">+ Ajouter un équipement</button> <button class="add" id="addHA">+ Ajouter Home Assistant</button>
+      <div class="ngrid" style="max-width:420px"><div><label for="gap">Pause entre deux arrêts (secondes)</label><input type="number" id="gap" min="0" max="600"></div></div>
+    </div>
+    <div class="card" style="background:var(--bg)">
+      <h3>Ta notification</h3>
+      <div class="seg" role="group" aria-label="Méthode de notification"><button id="nS" aria-pressed="true">Script de notification</button><button id="nD" aria-pressed="false">Téléphone direct</button></div>
+      <div id="nScript" class="ngrid">
+        <div><label for="sid">ID du script (sans « script. »)</label><input type="text" id="sid" placeholder="notification_generique" autocomplete="off"></div>
+        <div><label for="niv">Niveau</label><input type="text" id="niv" placeholder="critique" autocomplete="off"></div>
+        <p class="hint" style="grid-column:1/-1;margin:0">Pour un script qui envoie par niveau avec les champs <code>niveau</code>, <code>titre</code> et <code>message</code>. Tu ne l'as pas encore ? Suis le <a href="https://bg-solutions-tech.github.io/Home-Assistant/scripts/notifications-scripts/tuto_notifications.html">tuto des notifications par niveau</a>.</p>
+        <details style="grid-column:1/-1;margin-top:0" open><summary>Options du script (laisser vide pour ne pas les envoyer)</summary>
+          <div class="ngrid" id="opts">
+            <div><label for="o_icone">Icône</label><input type="text" id="o_icone" data-o="icone" placeholder="mdi:flash-alert" autocomplete="off"></div>
+            <div><label for="o_led">Couleur LED</label><input type="text" id="o_led" data-o="couleur_led" placeholder="yellow" autocomplete="off"></div>
+            <div><label for="o_acc">Couleur accent</label><input type="text" id="o_acc" data-o="couleur_accent" placeholder="yellow" autocomplete="off"></div>
+            <div><label for="o_tag">Tag</label><input type="text" id="o_tag" data-o="tag" placeholder="coupure-onduleur" autocomplete="off"><div class="hint">Sans espace ni accent. Le même tag sert au retour du courant : la notif de coupure est remplacée.</div></div>
+            <div><label for="o_canal">Canal Android</label><input type="text" id="o_canal" data-o="canal" placeholder="ups" autocomplete="off"></div>
+            <div><label for="o_prio">Priorité</label><select id="o_prio" data-o="priorite"><option value="high">high</option><option value="normal">normal</option><option value="">(ne pas envoyer)</option></select></div>
+            <div><label for="o_vis">Visibilité écran verrouillé</label><select id="o_vis" data-o="visibilite"><option value="public">public</option><option value="private">private</option><option value="secret">secret</option><option value="">(ne pas envoyer)</option></select></div>
+            <div style="display:flex;flex-direction:column;gap:8px"><label class="chk"><input type="checkbox" id="o_sticky" data-o="sticky"> Notification collante</label><label class="chk"><input type="checkbox" id="o_scr" data-o="screen_on"> Allumer l'écran</label></div>
+          </div>
+        </details>
+      </div>
+      <div id="nDirect" class="ngrid" hidden>
+        <div style="grid-column:1/-1"><label for="phones">Noms de tes téléphones, séparés par des virgules</label><input type="text" id="phones" placeholder="mon_telephone, telephone_conjoint" autocomplete="off">
+        <p class="hint">C'est la fin de l'action <code>notify.mobile_app_<b>mon_telephone</b></code>. Tu la trouves dans <b>Outils de développement → Actions</b> en tapant <code>notify.mobile_app</code>.</p></div>
+      </div>
+      <div style="margin-top:14px"><label class="chk"><input type="checkbox" id="ret"> Me prévenir aussi au retour du courant (2ᵉ automatisation)</label></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.step{display:grid;grid-template-columns:52px minmax(0,1fr);gap:18px;padding-block:28px;border-bottom:1px solid var(--line)}
+.num{width:44px;height:44px;border-radius:50%;background:var(--blue);color:#fff;font:800 20px Figtree;display:grid;place-items:center}
+.mode{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:6px 0 12px}
+.mode button{font:600 14.5px Figtree;padding:10px 16px;min-height:44px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
+.mode button[aria-pressed=true]{background:var(--blue);color:#fff}
+.sticky{position:sticky;top:0;z-index:4;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)}
+.pY{display:none}body.isY .pY{display:block}body.isY .pW{display:none}
+ol.ui{padding-left:1.3em}ol.ui li{margin:7px 0}ol.ui ul{margin:4px 0;padding-left:1.1em}
+.k{display:inline-block;font-weight:600;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:0 7px}
+.val{font-family:"JetBrains Mono",monospace;font-size:.9em;background:var(--soft);padding:1px 6px;border-radius:4px;overflow-wrap:anywhere}
+.code{position:relative;margin:18px 0 14px}
+.code pre{background:var(--code);color:var(--codeink);border-radius:12px;padding:22px 18px 18px;margin:0;font:14px/1.6 "JetBrains Mono",monospace;max-height:460px}
+.code .lab{position:absolute;top:-11px;left:14px;font-size:12px;font-weight:700;background:var(--blue);color:#fff;padding:2px 9px;border-radius:6px;max-width:calc(100% - 80px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.copy{position:absolute;top:-17px;right:14px;width:36px;height:36px;padding:0;border-radius:50%;border:2px solid var(--bg);background:var(--blue);color:#fff;cursor:pointer;display:grid;place-items:center;box-shadow:0 4px 12px -4px rgba(3,137,201,.7);transition:transform .15s,background .2s}.copy::before{content:'';width:17px;height:17px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='12' height='12' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='12' height='12' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E") center/contain no-repeat}.copy::after{content:'';position:absolute;inset:-5px;border-radius:50%}.copy:hover{transform:scale(1.08)}.copy.ok{background:#2e7d32}.copy.ok::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E")}.copy .tipx{position:absolute;right:44px;top:50%;transform:translateY(-50%);background:var(--ink);color:var(--bg);font:600 12.5px Figtree;padding:4px 9px;border-radius:6px;white-space:nowrap;pointer-events:none}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:12px}summary{cursor:pointer;font-weight:600;min-height:28px}
+.note{border-left:4px solid var(--blue);background:var(--soft);padding:14px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.note.w{border-left-color:var(--acc);background:light-dark(#fff2ee,#2a1a15)}
+.gl{display:grid;gap:8px;margin:10px 0}.gl div{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:10px;padding:10px 14px}
+.codes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;margin:12px 0}.codes div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14.5px}.codes b{font-family:"JetBrains Mono",monospace;margin-right:6px}
+@media(max-width:600px){.step{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="etapes">
+  <div class="wrap">
+    <h2>③ Mise en place</h2>
+    <div class="sticky">Affichage des instructions :
+      <div class="mode" role="group" aria-label="Méthode" style="margin:0 0 0 8px;vertical-align:middle"><button id="mW" aria-pressed="true">Interface web</button><button id="mY" aria-pressed="false">YAML</button></div>
+    </div>
+
+    <div class="step" id="e1"><div class="num">1</div><div>
+      <h2>Prérequis</h2>
+      <ol class="ui">
+        <li>Home Assistant <b>2024.10 ou plus récent</b>.</li>
+        <li>L'onduleur relié en USB à une machine qui fait tourner <b>NUT</b> (Synology, Raspberry Pi, module complémentaire <b>Network UPS Tools</b>…), et l'intégration <b>Network UPS Tools (NUT)</b> ajoutée dans <span class="k">Paramètres</span> → <span class="k">Appareils et services</span>.</li>
+        <li>Une intégration qui sait éteindre chaque équipement :
+          <ul>
+            <li><b>Synology DSM</b> : fournit un bouton <i>Arrêter</i> pour le NAS. Le compte utilisé doit être administrateur du NAS.</li>
+            <li><b>Proxmox VE</b> : fournit un bouton <i>Arrêter</i> par nœud. L'utilisateur Proxmox doit avoir le privilège <code>Sys.PowerMgmt</code> (rôle <b>Administrator</b>), sinon le bouton n'apparaît pas.</li>
+            <li><b>Home Assistant</b> lui-même : l'action <code>hassio.host_shutdown</code> éteint la machine qui le fait tourner. Elle existe seulement avec <b>Home Assistant OS</b> ou <b>Supervised</b> (pas en Container). Utile si HA est sur son propre matériel (Raspberry Pi, mini-PC) branché sur l'onduleur.</li>
+            <li><b>Autre</b> : n'importe quel <code>button</code>, <code>script</code> ou <code>switch</code> qui éteint la machine.</li>
+          </ul></li>
+        <li>Une notification qui marche : ton script de notification, ou l'app <b>Home Assistant Companion</b> sur ton téléphone.</li>
+        <li class="pY">Un éditeur de fichiers : <span class="k">Paramètres</span> → <span class="k">Modules complémentaires</span> → <span class="k">Boutique</span> → <b>File editor</b> ou <b>Studio Code Server</b>.</li>
+      </ol>
+    </div></div>
+
+    <div class="step" id="e2"><div class="num">2</div><div>
+      <h2>Vérifier les capteurs de l'onduleur</h2>
+      <ol class="ui">
+        <li><span class="k">Outils de développement</span> → onglet <span class="k">États</span>.</li>
+        <li>Cherche <span class="val o-st">sensor.onduleur_code_d_etat</span>. Sur secteur, il vaut <span class="val">OL</span> (parfois <span class="val">OL CHRG</span>).</li>
+        <li>Débranche l'onduleur du mur quelques secondes : il doit passer à <span class="val">OB DISCHRG</span>. Rebranche-le.</li>
+        <li>Cherche <span class="val o-au">sensor.onduleur_autonomie_de_la_batterie</span> et regarde son unité : <span class="val">s</span> ou <span class="val">min</span>. Reporte-la dans <b>Réglages facultatifs</b> en haut de la page.</li>
+      </ol>
+      <p>L'automatisation lit les codes NUT un par un, peu importe leur ordre :</p>
+      <div class="codes">
+        <div><b>OL</b>Sur secteur</div>
+        <div><b>OB</b>Sur batterie</div>
+        <div><b>LB</b>Batterie faible</div>
+        <div><b>CHRG</b>En charge</div>
+        <div><b>DISCHRG</b>En décharge</div>
+      </div>
+      <div class="note">Si tes capteurs ont un autre nom (onduleur renommé, autre langue), colle leurs vrais ID dans <b>Réglages facultatifs</b> : tout le code se met à jour.</div>
+    </div></div>
+
+    <div class="step" id="e3"><div class="num">3</div><div>
+      <h2>Trouver les boutons d'arrêt</h2>
+      <ol class="ui">
+        <li><span class="k">Paramètres</span> → <span class="k">Appareils et services</span> → onglet <span class="k">Appareils</span>.</li>
+        <li>Ouvre l'appareil (ton NAS, ou le <b>nœud</b> Proxmox, pas une VM) et cherche le bouton <b>Arrêter</b> dans la carte <i>Contrôles</i>.</li>
+        <li>Clique dessus → engrenage → copie l'<b>ID de l'entité</b> dans le tableau ② plus haut.</li>
+      </ol>
+      <div class="gl" id="eqlist"></div>
+      <div class="note w"><b>N'appuie pas sur le bouton pour essayer</b> : il éteint vraiment la machine. On teste en sécurité à l'étape 5.</div>
+    </div></div>
+
+    <div class="step" id="e4"><div class="num">4</div><div>
+      <h2>Créer l'automatisation</h2>
+      <div class="pW">
+        <ol class="ui">
+          <li><span class="k">Paramètres</span> → <span class="k">Automatisations et scènes</span> → <span class="k">+ Créer une automatisation</span> → <span class="k">Créer une nouvelle automatisation</span>.</li>
+          <li>Menu <span class="k">⋮</span> → <span class="k">Modifier en YAML</span>, efface tout et colle le code ci-dessous.</li>
+          <li><span class="k">Enregistrer</span>. Tu peux ensuite repasser en éditeur visuel pour la relire.</li>
+        </ol>
+        <div class="code"><span class="lab">Automatisation — <span class="o-alias">Onduleur - Arrêt des équipements</span></span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre class="o-a1"></pre></div>
+      </div>
+      <div class="pY">
+        <ol class="ui">
+          <li>Ouvre <code>/config/automations.yaml</code> dans ton éditeur de fichiers.</li>
+          <li>Colle le bloc ci-dessous <b>à la fin du fichier</b> (il commence par <code>- id:</code>, c'est un élément de la liste). Si le fichier contient seulement <code>[]</code>, remplace-le.</li>
+          <li><span class="k">Outils de développement</span> → <span class="k">YAML</span> → <span class="k">Vérifier la configuration</span>, puis recharge <b>Automatisations</b>.</li>
+        </ol>
+        <div class="code"><span class="lab">/config/automations.yaml — à ajouter</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre class="o-a1y"></pre></div>
+      </div>
+      <details><summary>Ce que fait chaque partie</summary>
+        <ul>
+          <li><b>3 déclencheurs</b> : sur batterie depuis <span class="o-dly">15</span> min ; batterie faible (<code>LB</code>) signalée par l'onduleur ; autonomie sous <span class="o-thr">10</span> min. Le premier qui arrive lance l'arrêt.</li>
+          <li><b>Condition</b> : on vérifie qu'on est toujours sur batterie. Si le courant revient entre-temps, rien ne s'éteint.</li>
+          <li><b>Notification d'abord</b>, puis les arrêts dans l'ordre, avec une pause entre chaque. <code>continue_on_error</code> : si un équipement ne répond pas, les suivants s'éteignent quand même.</li>
+          <li><code>trigger is defined</code> évite une erreur quand tu lances les actions à la main pour tester.</li>
+        </ul>
+      </details>
+    </div></div>
+
+    <div class="step" id="e5"><div class="num">5</div><div>
+      <h2>Tester sans rien éteindre</h2>
+      <ol class="ui">
+        <li>Ouvre l'automatisation. Sur chaque action d'arrêt : <span class="k">⋮</span> → <span class="k">Désactiver</span>. Elles apparaissent barrées.</li>
+        <li>Menu <span class="k">⋮</span> de l'automatisation → <span class="k">Exécuter les actions</span>. Tu dois recevoir la notification.</li>
+        <li>Pour tester le vrai déclenchement : mets temporairement le délai à <b>1</b> minute, débranche l'onduleur, attends, puis rebranche-le. Ouvre <span class="k">⋮</span> → <span class="k">Traces</span> : la condition et les actions doivent être vertes.</li>
+        <li>Réactive les actions d'arrêt et remets ton délai. Si tu veux un essai complet, fais-le à un moment où une extinction ne gêne personne.</li>
+      </ol>
+      <p>Tu peux aussi tester la notification seule dans <span class="k">Outils de développement</span> → <span class="k">Actions</span> → <span class="k">Mode YAML</span> :</p>
+      <div class="code"><span class="lab">Test de la notification « Coupure »</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="tnotif"></pre></div>
+      <div class="note">Le petit <b>X orange</b> sur la condition dans l'éditeur ou les traces veut dire « condition fausse » : l'onduleur n'était pas sur batterie, donc rien n'a été lancé. C'est normal en dehors d'une coupure.</div>
+    </div></div>
+
+    <div class="step" id="e6"><div class="num">6</div><div>
+      <h2>Au retour du courant</h2>
+      <div id="retOn">
+        <p>Cette 2ᵉ automatisation te prévient quand l'onduleur est de nouveau sur secteur depuis 2 minutes.</p>
+        <div class="pW"><p>Crée-la comme à l'étape 4 : nouvelle automatisation → <span class="k">⋮</span> → <span class="k">Modifier en YAML</span> → colle → <span class="k">Enregistrer</span>.</p>
+          <div class="code"><span class="lab">Automatisation — retour du courant</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre class="o-a2"></pre></div></div>
+        <div class="pY"><p>Ajoute-la aussi à la fin de <code>/config/automations.yaml</code>, puis recharge <b>Automatisations</b>.</p>
+          <div class="code"><span class="lab">/config/automations.yaml — à ajouter</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre class="o-a2y"></pre></div></div>
+        <h3>Tester le retour du courant</h3>
+        <ol class="ui">
+          <li><b>La notification seule</b> : <span class="k">Outils de développement</span> → <span class="k">Actions</span> → <span class="k">Mode YAML</span>, colle le test « Coupure » de l'étape 5 puis <span class="k">Effectuer l'action</span>. Colle ensuite le test ci-dessous et exécute-le.<span id="retTagHint"> Grâce au même tag, la notification « Courant rétabli » <b>remplace</b> celle de la coupure sur le téléphone au lieu de s'ajouter.</span></li>
+          <li><b>Par l'automatisation</b> : ouvre-la → <span class="k">⋮</span> → <span class="k">Exécuter les actions</span>. La condition est ignorée dans ce cas, la notification part directement.</li>
+          <li><b>En vrai</b> : débranche l'onduleur du mur <b>moins de <span class="o-dly">15</span> minutes</b> (rien ne s'éteint), rebranche-le et attends <b>2 minutes</b>. La notification doit arriver. Vérifie dans <span class="k">⋮</span> → <span class="k">Traces</span> que la condition est verte.</li>
+        </ol>
+        <div class="code"><span class="lab">Test de la notification « Courant rétabli »</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="tret"></pre></div>
+        <div class="note">Si rien n'arrive au rebranchement : regarde dans <b>États</b> que le code d'état repasse bien à <span class="val">OL</span>. S'il passe par <span class="val">unknown</span> (NUT qui perd l'onduleur un instant), la condition bloque volontairement (c'est la protection contre le redémarrage de Home Assistant). C'est rare : refais simplement l'essai.</div>
+      </div>
+      <p id="retOff" class="hint">Coche « Me prévenir aussi au retour du courant » dans la partie ② pour générer cette automatisation.</p>
+      <div class="note"><b>Les machines ne se rallument pas toutes seules</b> si l'onduleur ne s'est pas vidé : elles n'ont jamais perdu le courant. Rallume-les à la main, ou avec l'intégration <b>Wake on LAN</b>. Si l'onduleur s'est vidé, active dans le BIOS l'option <i>Restore on AC Power Loss</i> (Proxmox) et, sur le NAS, <i>Redémarrer automatiquement après une coupure de courant</i> (DSM → Panneau de configuration → Matériel et alimentation).</div>
+    </div></div>
+  </div>
+</section>
+
+<style>
+table{width:100%;border-collapse:collapse;margin-top:10px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-weight:600}}
+footer{color:var(--mute);font-size:14px}
+</style>
+<section class="band" id="depannage" style="background:var(--card)">
+  <div class="wrap">
+    <h2>Dépannage</h2>
+    <table class="stack">
+      <thead><tr><th>Problème</th><th>Cause probable</th><th>Solution</th></tr></thead>
+      <tbody>
+        <tr><td>« Erreur d'exécution de l'action » sur la notification</td><td>Ancien message qui utilise <code>trigger.id</code> sans vérifier qu'il existe : lancé à la main, il n'y a pas de déclencheur.</td><td>Recolle le code de l'étape 4 : il contient <code>trigger is defined</code>.</td></tr>
+        <tr><td>X orange sur la condition, rien ne se passe</td><td>L'onduleur n'était pas sur batterie au moment du test.</td><td>Normal. Teste avec <b>Exécuter les actions</b> ou en débranchant l'onduleur (étape 5).</td></tr>
+        <tr><td>Le bouton <i>Arrêter</i> de Proxmox n'existe pas</td><td>L'utilisateur Proxmox n'a pas <code>Sys.PowerMgmt</code>, ou tu regardes une VM au lieu du nœud.</td><td>Donne-lui le rôle <b>Administrator</b> sur <code>/</code>, recharge l'intégration et ouvre l'appareil du nœud.</td></tr>
+        <tr><td>Home Assistant s'éteint avant les autres</td><td>HA tourne en VM sur un équipement placé trop tôt.</td><td>Coche <b>HA est dessus</b> pour cet équipement : il passe en dernier dans le code.</td></tr>
+        <tr><td>L'arrêt d'urgence sur l'autonomie ne se déclenche jamais</td><td>Mauvaise unité : seuil en secondes alors que le capteur est en minutes (ou l'inverse).</td><td>Règle l'unité dans <b>Réglages facultatifs</b> et recolle le code.</td></tr>
+        <tr><td>Rien ne part si HA a redémarré pendant la coupure</td><td>Le déclencheur « sur batterie depuis X min » attend un passage de faux à vrai.</td><td>Les déclencheurs <b>batterie faible</b> et <b>autonomie</b> prennent le relais. Ne les retire pas.</td></tr>
+        <tr><td>Action <code>hassio.host_shutdown</code> introuvable</td><td>Home Assistant installé en Container ou Core : pas de Supervisor.</td><td>Éteins la machine hôte autrement (script SSH, bouton de son intégration) et choisis le type <b>Autre</b>.</td></tr>
+        <tr><td>Le code d'état reste <code>unknown</code></td><td>NUT ne joint plus l'onduleur (câble USB, serveur NUT éteint).</td><td>Vérifie l'intégration NUT et que la machine qui fait tourner NUT est bien elle-même sur l'onduleur.</td></tr>
+      </tbody>
+    </table>
+    <footer><p>Syntaxe YAML récente (<code>triggers:</code>, <code>actions:</code>) : Home Assistant 2024.10 ou plus récent. Les noms de menus peuvent légèrement varier selon la version.<br><b>Développé par BG-Solutions</b></p></footer>
+  </div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const slug=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
+const yq=s=>'"'+String(s).replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const set=(c,t)=>document.querySelectorAll(c).forEach(e=>e.textContent=t);
+const PAL=['#0389c9','#f59e0b','#8e24aa','#2e7d32','#00897b','#6d4c41','#e53935'];
+const TYPES={syno:'Synology DSM',pve:'Proxmox VE',ha:'Home Assistant',autre:'Autre'};
+const HAACT='hassio.host_shutdown';
+const DEF={eqs:[{n:'NAS Synology',e:'button.nas_arreter',t:'syno',ha:false},{n:'Serveur Proxmox',e:'button.pve_arreter',t:'pve',ha:true}],gap:'30',nm:'script',sid:'',niv:'',phones:'',ret:true,opt:{icone:'mdi:flash-alert',couleur_led:'yellow',couleur_accent:'yellow',tag:'coupure-onduleur',canal:'ups',priorite:'high',visibilite:'public',sticky:true,screen_on:false}};
+const FIELDS=['ups','dly','thr','stid','auid','unit','alias'];
+let S=JSON.parse(JSON.stringify(DEF));
+try{const s=JSON.parse(localStorage.getItem('tutoOnd1')||'null');if(s&&s.eqs){S=Object.assign(S,s);S.opt=Object.assign({},DEF.opt,s.opt||{})}}catch(e){}
+const phones=()=>[...new Set(S.phones.split(',').map(p=>slug(p).replace(/^notify_/,'').replace(/^mobile_app_/,'')).filter(Boolean))];
+const domOK=e=>/^(button|input_button|script|switch)\.[a-z0-9_]+$/.test(e);
+function act(e){const d=e.split('.')[0];return d==='button'||d==='input_button'?d+'.press':d==='script'?'script.turn_on':d==='switch'?'switch.turn_off':'button.press'}
+function cfg(){
+  const ups=slug($('ups').value.trim())||'onduleur';
+  const st=$('stid').value.trim()||'sensor.'+ups+'_code_d_etat';
+  const au=$('auid').value.trim()||'sensor.'+ups+'_autonomie_de_la_batterie';
+  const dly=Math.max(1,parseInt($('dly').value)||15),thr=Math.max(1,parseInt($('thr').value)||10);
+  const unit=$('unit').value,alias=$('alias').value.trim()||'Onduleur - Arrêt des équipements';
+  const gap=Math.max(0,parseInt(S.gap)||0);
+  const all=S.eqs.map((q,i)=>q.t==='ha'?{n:q.n.trim()||'Home Assistant',e:HAACT,t:'ha',ha:false,self:true,c:'#03a9f4',i}:({n:q.n.trim()||'Équipement '+(i+1),e:q.e.trim()||'button.equipement_'+(i+1)+'_arreter',t:q.t,ha:q.ha,c:PAL[i%PAL.length],i}));
+  const order=[...all.filter(q=>!q.ha&&!q.self),...all.filter(q=>q.ha),...all.filter(q=>q.self)];
+  const sid=slug($('sid').value.trim().replace(/^script\./,''))||'notification_generique',niv=slug($('niv').value.trim())||'critique';
+  return {ups,st,au,dly,thr,unit,alias,gap,all,order,sid,niv,ph:phones(),nm:S.nm,ret:S.ret};
+}
+const ind=(t,n)=>t.split('\n').map(l=>l?' '.repeat(n)+l:l).join('\n');
+const OKEYS=['sticky','icone','couleur_led','couleur_accent','tag','canal','priorite','screen_on','visibilite'];
+function optLines(over,pad){const o=Object.assign({},S.opt,over||{});return OKEYS.map(k=>{const v=o[k];if(typeof v==='boolean')return pad+k+': '+v;const t=String(v||'').trim();if(!t)return null;return pad+k+': '+(k==='tag'?slug(t).replace(/_/g,'-'):/^[#:a-z0-9_.-]+$/i.test(t)?(t.startsWith('#')?yq(t):t):yq(t))}).filter(Boolean).join('\n')}
+function notifY(C,over){
+  if(C.nm==='script'){const ol=optLines(over,'      ');return `  - action: script.${C.sid}
+    data:
+      niveau: ${C.niv}
+      titre: "{{ titre_notif }}"
+      message: "{{ message_notif }}"${ol?'\n'+ol:''}
+    continue_on_error: true`;}
+  const ph=C.ph.length?C.ph:['mon_telephone'];
+  return ph.map(p=>`  - action: notify.mobile_app_${p}
+    data:
+      title: "{{ titre_notif }}"
+      message: "{{ message_notif }}"
+      data:
+        priority: high
+        ttl: 0
+    continue_on_error: true`).join('\n');
+}
+function autoExpr(C){return C.unit==='s'?`{{ (states('${C.au}') | float(0) / 60) | round(0) | int }}`:`{{ states('${C.au}') | float(0) | round(0) | int }}`}
+function gen1(C){
+  const thrV=C.unit==='s'?C.thr*60:C.thr;
+  const names=C.order.map(q=>q.n).join(', ')||'aucun équipement';
+  const eq=C.order.map((q,k)=>{let b=q.self?`  # ${k+1}. ${q.n} : arrêt de la machine Home Assistant (HA OS / Supervised), toujours en dernier
+  - action: ${HAACT}
+    continue_on_error: true`:`  # ${k+1}. ${q.n}${q.ha?' (héberge Home Assistant, toujours en dernier)':''}
+  - action: ${act(q.e)}
+    target:
+      entity_id: ${q.e}
+    continue_on_error: true`;
+    if(k<C.order.length-1&&C.gap>0)b+=`
+  - delay:
+      seconds: ${C.gap}`;return b}).join('\n');
+  return `alias: ${yq(C.alias)}
+description: >-
+  Coupure secteur depuis ${C.dly} min (ou batterie faible) : notification
+  puis arrêt propre des équipements dans l'ordre
+mode: single
+triggers:
+  # Sur batterie depuis ${C.dly} minutes
+  - trigger: template
+    value_template: >-
+      {{ 'OB' in states('${C.st}').split() }}
+    for:
+      minutes: ${C.dly}
+    id: coupure
+  # L'onduleur signale une batterie faible
+  - trigger: template
+    value_template: >-
+      {{ 'LB' in states('${C.st}').split() }}
+    id: batterie_faible
+  # Autonomie restante sous ${C.thr} min${C.unit==='s'?' (valeur en secondes)':''}
+  - trigger: numeric_state
+    entity_id: ${C.au}
+    below: ${thrV}
+    id: autonomie_faible
+conditions:
+  # Toujours sur batterie au moment d'agir
+  - condition: template
+    value_template: >-
+      {{ 'OB' in states('${C.st}').split() }}
+actions:
+  - variables:
+      titre_notif: "⚡ Coupure de courant"
+      message_notif: >-
+        {% if trigger is defined and trigger.id == 'batterie_faible' %}
+        Batterie de l'onduleur presque vide !
+        {% elif trigger is defined and trigger.id == 'autonomie_faible' %}
+        Autonomie de l'onduleur sous ${C.thr} minutes !
+        {% else %}
+        Onduleur sur batterie depuis ${C.dly} minutes.
+        {% endif %}
+        Autonomie restante : ${autoExpr(C)} min.
+        Arrêt en cours : ${names}.
+${notifY(C)}
+${eq}`;
+}
+function gen2(C){
+  return `alias: ${yq(C.alias.replace(/arr[eê]t.*$/i,'').replace(/[\s-]+$/,'')+' - Retour du courant')}
+description: Prévient quand l'onduleur est de nouveau sur secteur
+mode: single
+triggers:
+  - trigger: template
+    value_template: >-
+      {{ 'OL' in states('${C.st}').split() }}
+    for:
+      minutes: 2
+conditions:
+  # Ignore le démarrage de Home Assistant (état inconnu avant)
+  - condition: template
+    value_template: >-
+      {{ trigger.from_state is not none and
+         trigger.from_state.state not in ['unknown', 'unavailable'] }}
+actions:
+  - variables:
+      titre_notif: "🔌 Courant rétabli"
+      message_notif: >-
+        L'onduleur est de nouveau sur secteur (autonomie actuelle : ${autoExpr(C)} min).
+        Pense à rallumer : ${C.order.map(q=>q.n).join(', ')||'tes équipements'}.
+${notifY(C,{icone:S.opt.icone?'mdi:power-plug':'',couleur_led:S.opt.couleur_led?'green':'',couleur_accent:S.opt.couleur_accent?'green':'',screen_on:false})}`;
+}
+function buildEqs(){setTimeout(()=>{try{upHA()}catch(e){}});
+  $('eqs').innerHTML=S.eqs.map((q,i)=>`<div class="row" style="--c:${PAL[i%PAL.length]}">
+   <div><label for="en${i}">Nom</label><input type="text" id="en${i}" data-e="${i}" data-f="n" value="${esc(q.n)}" placeholder="Mon NAS"></div>
+   <div>${q.t==='ha'?`<label for="ee${i}">Action d'arrêt</label><input type="text" id="ee${i}" value="${HAACT}" disabled>`:`<label for="ee${i}">Bouton d'arrêt (ID de l'entité)</label><input type="text" id="ee${i}" data-e="${i}" data-f="e" value="${esc(q.e)}" placeholder="button.mon_nas_arreter" autocomplete="off">`}<div class="eid" id="ex${i}"></div></div>
+   <div><label for="et${i}">Intégration</label><select id="et${i}" data-e="${i}" data-f="t">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${q.t===k?'selected':''}>${v}</option>`).join('')}</select></div>
+   <div>${q.t==='ha'?'<label>&nbsp;</label><span class="hint" style="display:block;margin:0;padding-top:10px">Toujours en dernier</span>':`<label>&nbsp;</label><label class="chk"><input type="checkbox" data-ha="${i}" ${q.ha?'checked':''}> HA est dessus</label>`}</div>
+   <div class="x x1"><button class="del" data-up="${i}" aria-label="Monter cet équipement" ${i===0?'disabled':''}>↑</button></div>
+   <div class="x x2"><button class="del" data-de="${i}" aria-label="Retirer cet équipement" ${S.eqs.length<2?'disabled':''}>×</button></div></div>`).join('');
+}
+function fig(C){
+  const eq=C.order.slice(0,6),n=eq.length+1,rowH=58,top=40,H=Math.max(330,top+n*rowH+30),mid=top+(H-top-30)/2+10;
+  const fit=(t,w,max)=>Math.max(8,Math.min(max,w/(t.length*0.58)));
+  const T=(x,y,t,sz,w,fill,fam,anc)=>`<text x="${x}" y="${y}" text-anchor="${anc||'middle'}" font-family="${fam||'Figtree'}" font-weight="${w||600}" font-size="${sz.toFixed(1)}" style="fill:${fill||'var(--ink)'}">${esc(t)}</text>`;
+  const ry=k=>top+rowH/2+k*rowH+(H-top-30-n*rowH)/2;
+  let s=`<defs><filter id="sh" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#000" flood-opacity=".18"/></filter><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--mute)"/></marker></defs>`;
+  s+=T(70,20,'Onduleur',13,700,'var(--mute)')+T(275,20,'Automatisation',13,700,'var(--mute)')+T(520,20,'Dans l\'ordre',13,700,'var(--mute)');
+  // onduleur
+  s+=`<g filter="url(#sh)"><rect x="12" y="${mid-62}" width="116" height="124" rx="14" fill="#1d232b" stroke="#3a4552" stroke-width="1.5"/></g>`;
+  s+=`<rect x="28" y="${mid-46}" width="84" height="26" rx="5" fill="#0f1720"/>`+T(70,mid-28,'OB',15,700,'#ff6e4a','JetBrains Mono');
+  s+=`<rect x="34" y="${mid-6}" width="62" height="30" rx="4" fill="none" stroke="#9aa5b1" stroke-width="2"/><rect x="96" y="${mid+3}" width="5" height="12" rx="1.5" fill="#9aa5b1"/><rect x="38" y="${mid-2}" width="20" height="22" rx="2" fill="#ff6e4a"/>`;
+  s+=T(70,mid+48,'sur batterie',12,600,'#dfe8f1');
+  // arrow + timer
+  s+=`<path d="M132 ${mid} L196 ${mid}" stroke="var(--mute)" stroke-width="2.2" marker-end="url(#ar)" fill="none"/>`;
+  s+=`<circle cx="164" cy="${mid-24}" r="15" fill="var(--bg)" stroke="#ff6e4a" stroke-width="2.4"/><path d="M164 ${mid-33}L164 ${mid-24}L171 ${mid-20}" stroke="#ff6e4a" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+  s+=T(164,mid+20,C.dly+' min',12.5,700,'#ff6e4a');
+  // automation box
+  s+=`<g filter="url(#sh)"><rect x="200" y="${mid-50}" width="150" height="100" rx="18" fill="#0389c9"/></g>`;
+  s+=T(275,mid-22,'AUTOMATISATION',10.5,800,'#d6effb');
+  const al=C.alias.length>20?C.alias.slice(0,19)+'…':C.alias;
+  s+=T(275,mid+4,al,fit(al,134,15),700,'#fff');
+  s+=T(275,mid+30,'si toujours OB',11.5,600,'#bfe6f8','JetBrains Mono');
+  // right column: notif + eqs
+  const items=[{n:C.nm==='script'?'script.'+C.sid:'notify.mobile_app_…',c:'#ff6e4a',lab:'Notification',k:0}].concat(eq.map((q,k)=>({n:q.e,lab:q.n,c:q.c,ha:q.ha||q.self,k:k+1})));
+  items.forEach((it,k)=>{const y=ry(k);
+    s+=`<path d="M352 ${mid} C392 ${mid},390 ${y},430 ${y}" fill="none" stroke="${it.c}" stroke-width="2.4" stroke-linecap="round"/>`;});
+  items.forEach((it,k)=>{const y=ry(k);
+    s+=`<g filter="url(#sh)"><rect x="430" y="${y-23}" width="200" height="46" rx="12" fill="var(--bg)" stroke="${it.c}" stroke-width="2.2"/></g><rect x="430" y="${y-23}" width="200" height="46" rx="12" fill="${it.c}" fill-opacity=".12"/>`;
+    s+=`<circle cx="452" cy="${y}" r="12" fill="${it.c}"/>`+T(452,y+4.5,k===0?'!':String(k),12.5,800,'#fff');
+    const lb=it.lab.length>19?it.lab.slice(0,18)+'…':it.lab;
+    s+=`<text x="472" y="${y-3}" font-family="Figtree" font-weight="700" font-size="${fit(lb,120,14).toFixed(1)}" style="fill:var(--ink)">${esc(lb)}</text>`;
+    if(it.ha)s+=`<rect x="590" y="${y-17}" width="32" height="17" rx="8.5" fill="#0389c9"/>`+T(606,y-4.5,'HA',10.5,800,'#fff');
+    s+=`<text x="472" y="${y+13}" font-family="JetBrains Mono" font-size="${fit(it.n,150,10).toFixed(1)}" style="fill:var(--mute)">${esc(it.n)}</text>`;
+  });
+  if(C.order.length>6)s+=T(320,H-8,'Schéma limité à 6 équipements',12,500,'var(--mute)');
+  else if(C.gap>0&&C.order.length>1)s+=T(530,H-8,'pause de '+C.gap+' s entre chaque',12,500,'var(--mute)');
+  $('fig').setAttribute('viewBox',`0 0 640 ${H}`);$('fig').innerHTML=s;
+}
+function render(){
+  const C=cfg();
+  set('.o-st',C.st);set('.o-au',C.au);set('.o-dly',C.dly);set('.o-thr',C.thr);set('.o-alias',C.alias);
+  $('stid').placeholder='sensor.'+C.ups+'_code_d_etat';$('auid').placeholder='sensor.'+C.ups+'_autonomie_de_la_batterie';
+  $('gap').value=S.gap;
+  // ids check
+  const hostFlag=S.eqs.find(q=>q.t!=='ha'&&q.ha);
+  S.eqs.forEach((q,i)=>{const x=$('ex'+i);if(!x)return;const e=q.e.trim();
+    if(q.t==='ha'){x.innerHTML='Home Assistant OS ou Supervised uniquement'+(hostFlag?` <span class="bad">— « ${esc(hostFlag.n||'un équipement')} » héberge déjà HA : il éteindra HA avec lui, retire l'un des deux</span>`:'');return}
+    x.innerHTML=!e?'<span class="bad">À remplir</span>':domOK(e)?`Action : <code>${esc(act(e))}</code>`:'<span class="bad">Doit commencer par button., script. ou switch.</span>'});
+  const a1=gen1(C),a2=gen2(C),id1=slug(C.alias)||'onduleur_arret',id2=id1+'_retour';
+  set('.o-a1',a1);set('.o-a1y',`- id: '${id1}'\n`+ind(a1,2));
+  set('.o-a2',a2);set('.o-a2y',`- id: '${id2}'\n`+ind(a2,2));
+  $('retOn').hidden=!C.ret;$('retOff').hidden=C.ret;
+  const where={syno:'Appareils → ton NAS → Contrôles → <b>Arrêter</b>',pve:'Appareils → le <b>nœud</b> Proxmox (pas une VM) → Contrôles → <b>Arrêter</b>',autre:'Le bouton, script ou interrupteur qui éteint la machine',ha:'Rien à chercher : c\'est l\'action <b>hassio.host_shutdown</b>, fournie par Home Assistant OS et Supervised'};
+  $('eqlist').innerHTML=C.order.map((q,k)=>`<div style="--c:${q.c}"><b>${k+1}. ${esc(q.n)}</b>${q.ha?' · <span class="val">héberge Home Assistant</span>':''} · ${TYPES[q.t]||'Autre'}<br>Où le trouver : ${where[q.t]||where.autre}<br>${q.self?'Action':'ID attendu'} : <span class="val">${esc(q.e)}</span></div>`).join('');
+  $('tnotif').textContent=C.nm==='script'?`action: script.${C.sid}
+data:
+  niveau: ${C.niv}
+  titre: "⚡ Coupure de courant (test)"
+  message: "Test de l'automatisation onduleur : aucun équipement n'est éteint."${optLines(null,'  ')?'\n'+optLines(null,'  '):''}`:(C.ph.length?C.ph:['mon_telephone']).map(p=>`action: notify.mobile_app_${p}
+data:
+  title: "⚡ Coupure de courant (test)"
+  message: "Test de l'automatisation onduleur : aucun équipement n'est éteint."
+  data:
+    priority: high
+    ttl: 0`).join('\n\n# Téléphone suivant : colle et exécute séparément\n');
+  const retOv={icone:S.opt.icone?'mdi:power-plug':'',couleur_led:S.opt.couleur_led?'green':'',couleur_accent:S.opt.couleur_accent?'green':'',screen_on:false};
+  const rmsg="L'onduleur est de nouveau sur secteur (test).";
+  $('tret').textContent=C.nm==='script'?`action: script.${C.sid}
+data:
+  niveau: ${C.niv}
+  titre: "🔌 Courant rétabli (test)"
+  message: ${yq(rmsg)}${optLines(retOv,'  ')?'\n'+optLines(retOv,'  '):''}`:(C.ph.length?C.ph:['mon_telephone']).map(p=>`action: notify.mobile_app_${p}
+data:
+  title: "🔌 Courant rétabli (test)"
+  message: ${yq(rmsg)}
+  data:
+    priority: high
+    ttl: 0`).join('\n\n# Téléphone suivant : colle et exécute séparément\n');
+  $('retTagHint').hidden=!(C.nm==='script'&&String(S.opt.tag||'').trim());
+  fig(C);
+  try{localStorage.setItem('tutoOnd1',JSON.stringify(S));localStorage.setItem('tutoOndN',JSON.stringify(FIELDS.map(i=>$(i).value).concat([$('sid').value,$('niv').value])))}catch(e){}
+}
+function nmode(m){S.nm=m;$('nS').setAttribute('aria-pressed',m==='script');$('nD').setAttribute('aria-pressed',m!=='script');$('nScript').hidden=m!=='script';$('nDirect').hidden=m==='script'}
+try{const v=JSON.parse(localStorage.getItem('tutoOndN')||'null');if(v){FIELDS.forEach((i,j)=>{if(v[j]!=null&&v[j]!=='')$(i).value=v[j]});$('sid').value=v[7]||'';$('niv').value=v[8]||''}}catch(e){}
+$('phones').value=S.phones;document.querySelectorAll('[data-o]').forEach(el=>{const v=S.opt[el.dataset.o];if(el.type==='checkbox')el.checked=!!v;else el.value=v??''});$('ret').checked=!!S.ret;nmode(S.nm);
+buildEqs();
+FIELDS.concat(['sid','niv']).forEach(i=>$(i).addEventListener('input',render));$('unit').addEventListener('change',render);
+$('gap').addEventListener('input',()=>{S.gap=$('gap').value;render()});
+$('phones').addEventListener('input',()=>{S.phones=$('phones').value;render()});
+$('opts').addEventListener('input',e=>{const t=e.target;if(t.dataset.o&&t.type!=='checkbox'){S.opt[t.dataset.o]=t.value;render()}});$('opts').addEventListener('change',e=>{const t=e.target;if(t.dataset.o){S.opt[t.dataset.o]=t.type==='checkbox'?t.checked:t.value;render()}});
+$('ret').addEventListener('change',()=>{S.ret=$('ret').checked;render()});
+$('nS').addEventListener('click',()=>{nmode('script');render()});$('nD').addEventListener('click',()=>{nmode('direct');render()});
+$('eqs').addEventListener('input',e=>{const t=e.target;if(t.dataset.f){S.eqs[+t.dataset.e][t.dataset.f]=t.value;render()}});
+$('eqs').addEventListener('change',e=>{const t=e.target;if(t.dataset.ha!==undefined){S.eqs[+t.dataset.ha].ha=t.checked;render()}else if(t.dataset.f){S.eqs[+t.dataset.e][t.dataset.f]=t.value;if(t.dataset.f==='t'){const q=S.eqs[+t.dataset.e];if(t.value==='ha'){q.ha=false;if(!q.n.trim())q.n='Home Assistant'}buildEqs()}render()}});
+$('eqs').addEventListener('click',e=>{const d=e.target.closest('[data-de]'),u=e.target.closest('[data-up]');
+  if(d&&S.eqs.length>1){S.eqs.splice(+d.dataset.de,1);buildEqs();render()}
+  if(u){const i=+u.dataset.up;if(i>0){[S.eqs[i-1],S.eqs[i]]=[S.eqs[i],S.eqs[i-1]];buildEqs();render();$('ee'+(i-1)).focus()}}});
+function upHA(){$('addHA').disabled=S.eqs.some(q=>q.t==='ha')}
+$('addHA').addEventListener('click',()=>{if(S.eqs.some(q=>q.t==='ha'))return;S.eqs.push({n:'Home Assistant',e:'',t:'ha',ha:false});buildEqs();render()});
+$('addE').addEventListener('click',()=>{S.eqs.push({n:'',e:'',t:'autre',ha:false});buildEqs();render();$('en'+(S.eqs.length-1)).focus()});
+function mode(y){document.body.classList.toggle('isY',y);$('mW').setAttribute('aria-pressed',!y);$('mY').setAttribute('aria-pressed',y);try{localStorage.setItem('tutoOndM',y?'Y':'W')}catch(e){}}
+$('mW').addEventListener('click',()=>mode(false));$('mY').addEventListener('click',()=>mode(true));
+try{if(localStorage.getItem('tutoOndM')==='Y')mode(true)}catch(e){}
+document.addEventListener('click',async e=>{const b=e.target.closest('.copy');if(!b)return;const t=b.parentElement.querySelector('pre').textContent;
+  let msg='Copié';try{await navigator.clipboard.writeText(t);b.classList.add('ok')}catch(err){const r=document.createRange();r.selectNodeContents(b.parentElement.querySelector('pre'));const s=getSelection();s.removeAllRanges();s.addRange(r);msg='Sélectionné : Ctrl+C'}
+  b.querySelector('.tipx')?.remove();const tip=document.createElement('span');tip.className='tipx';tip.textContent=msg;b.appendChild(tip);b.setAttribute('aria-label',msg);
+  clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('ok');tip.remove();b.setAttribute('aria-label','Copier le code')},1600)});
+document.querySelectorAll('.stack tbody tr').forEach(r=>[...r.cells].forEach((c,i)=>c.dataset.l=['Problème','Cause','Solution'][i]));
+render();
+}
+</script>
+</body>
+</html>
