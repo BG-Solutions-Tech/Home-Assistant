@@ -66,7 +66,7 @@
 
   /* une seule ligne : 3 cartes visibles, défilement horizontal au-delà */
   .grid{
-    display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 36px) / 3);gap:18px;
+    display:grid;grid-auto-flow:column;--cols:3;grid-auto-columns:calc((100% - (var(--cols) - 1) * 18px) / var(--cols));gap:18px;
     overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;
     padding:12px 6px 34px;margin:-12px -6px -22px;scrollbar-width:none;
     scroll-padding-inline:6px;
@@ -86,7 +86,7 @@
   .nav button:disabled{opacity:.25;cursor:default}
   .grid > *{scroll-snap-align:start}
   .grid::-webkit-scrollbar{display:none}
-  @media (max-width:900px){.grid{grid-auto-columns:calc((100% - 18px) / 2)}}
+  @media (max-width:900px){.grid{--cols:2}}
   @media (max-width:600px){.grid{grid-auto-columns:85%}}
 
   .card{
@@ -138,6 +138,20 @@
   @keyframes in{to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
   @media (max-width:560px){.brands svg{height:48px}.sep{display:none}}
+  /* écrans larges */
+  @media (min-width:1600px){
+    .wrap{max-width:1480px;padding-top:72px}
+    .grid{--cols:4}
+    .brands svg{height:72px}
+    .lead{max-width:720px;font-size:1.2rem}
+    .hero-ha{width:136px;height:136px}
+  }
+  @media (min-width:2200px){
+    .wrap{max-width:1960px}
+    .grid{--cols:5}
+    body{font-size:1.08rem}
+    .brands svg{height:84px}
+  }
 </style>
 </head>
 <body>
