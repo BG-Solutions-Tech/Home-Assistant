@@ -1,1 +1,410 @@
-555
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Suivi voiture Home Assistant</title>
+<meta name="claude:search" content="Tutoriel Home Assistant en français pour suivre la position de ses voitures grâce à la connexion Bluetooth du téléphone (app Companion Android). On saisit ses voitures, leur adresse MAC et leur image, et tout le code se met à jour : entrées texte, template.yaml, carte. Étapes numérotées avec bascule Interface web / YAML, boutons Copier, schéma et dépannage.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clair, pratique, pas à pas, pour tout utilisateur de Home Assistant
+   IDEA: le trajet d'une position — la voiture, le Bluetooth du téléphone, Home Assistant, la carte
+   PICTURE: schéma SVG voiture → téléphone → Home Assistant → carte, nom de l'entité mis à jour en direct
+   COLOUR and TYPE: blanc, bleu Home Assistant #0389c9, accent corail ; Figtree + JetBrains Mono (même style que le tuto notifications)
+   LAYOUT: bandeau titre + saisie des voitures + schéma, étapes avec bascule Interface web / YAML, dépannage */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111418);--ink:light-dark(#16191d,#e9edf1);--mute:light-dark(#5b6470,#9aa5b1);--line:light-dark(#e3e7ec,#2a3038);--card:light-dark(#f5f7f9,#181c22);--blue:light-dark(#0389c9,#41b6f0);--soft:light-dark(#eaf6fd,#10222e);--acc:#ff6e4a;--code:#0f1720;--codeink:#dfe8f1}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1100px;margin:0 auto}
+h1,h2,h3{line-height:1.1;text-wrap:balance;margin:0 0 .5em}h2{font-size:clamp(26px,3.4vw,34px)}h3{font-size:19px;margin-top:1em}
+p{max-width:72ch}code{font-family:"JetBrains Mono",monospace;font-size:.9em;overflow-wrap:anywhere;background:var(--card);padding:1px 5px;border-radius:4px}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}a{color:var(--blue)}
+input:focus-visible,button:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:linear-gradient(160deg,var(--soft),var(--bg) 75%)}
+.hgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+.hero h1{font-size:clamp(32px,4.6vw,48px);font-weight:800}
+.lead{font-size:18px;color:var(--mute)}
+.big{background:var(--bg);border:2px solid var(--blue);border-radius:16px;padding:16px 18px;margin-top:18px;box-shadow:0 8px 24px -14px rgba(3,137,201,.6)}
+.big>b{display:block;font-weight:700;margin-bottom:10px}
+.hint{font-size:13.5px;color:var(--mute);margin-top:6px}
+.more{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:12px}
+.more label{font-size:13.5px;font-weight:600;display:block;margin-bottom:4px}
+.more input{width:100%;font:15px Figtree,sans-serif;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
+.rows{display:grid;gap:10px;margin-top:4px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:10px;align-items:start;background:var(--bg);border:1px solid var(--line);border-left:6px solid var(--blue);border-radius:12px;padding:12px}
+.row label{font-size:12.5px;font-weight:600;color:var(--mute);display:block;margin-bottom:3px}
+.row input{width:100%;font:15px Figtree,sans-serif;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
+.row .x{grid-column:3;grid-row:1}.row .im{grid-column:1/3}
+.del{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;cursor:pointer;margin-top:20px}
+.add{margin-top:10px;font:600 14.5px Figtree;padding:10px 16px;min-height:44px;border-radius:10px;border:2px dashed var(--line);background:transparent;color:var(--blue);cursor:pointer}
+.eid{font-size:12.5px;color:var(--mute);margin-top:4px;overflow-wrap:anywhere}.bad{color:#d84315;font-weight:600}
+.fig svg{width:100%;height:auto;display:block}
+.fig text{font:700 15px Figtree,sans-serif;fill:var(--ink)}.fig .s{font:500 12.5px "JetBrains Mono",monospace;fill:var(--mute)}
+.toc{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}.toc a{flex:none;text-decoration:none;font-weight:600;font-size:14px;padding:8px 14px;border-radius:99px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+@media(max-width:1000px){.hgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.row{grid-template-columns:minmax(0,1fr) 44px}.row>div:not(.x){grid-column:1}.row .x{grid-column:2;grid-row:1}.row .im{grid-column:1}.del{margin-top:0}}
+</style>
+<header class="band hero">
+  <div class="wrap hgrid">
+    <div>
+      <h1>Suivre ses voitures dans Home Assistant grâce au Bluetooth du téléphone</h1>
+      <p class="lead">Quand un téléphone se connecte au Bluetooth d'une voiture, Home Assistant sait qui conduit et place la voiture sur la carte à la position de ce téléphone. Quand le Bluetooth se coupe, la voiture garde sa dernière position : l'endroit où elle est garée.</p>
+      <div class="big">
+        <b>① Tes voitures</b>
+        <div class="rows" id="cars"></div>
+        <button class="add" id="addCar" type="button">+ Ajouter une voiture</button>
+        <div class="more"><div><label for="imgdir">Dossier des images des voitures</label><input type="text" id="imgdir" placeholder="/config/www/images/voiture/" autocomplete="off" spellcheck="false"><div class="hint" id="dirHint"></div></div></div>
+        <details style="margin-top:12px"><summary>Réglages facultatifs</summary>
+          <div class="more">
+            <div><label for="prio">Personne prioritaire</label><input type="text" id="prio" placeholder="ex. benjamin" autocomplete="off" spellcheck="false"><div class="hint">Si deux téléphones sont connectés à la même voiture, <code>person.<span class="o-prio">…</span></code> gagne.</div></div>
+          </div>
+        </details>
+        <div class="hint">Tout le code de la page se met à jour pendant que tu tapes. Tes réglages restent dans ce navigateur.</div>
+      </div>
+      <nav class="toc"><a href="#e1">1. Prérequis</a><a href="#e2">2. App Companion</a><a href="#e3">3. Personnes</a><a href="#e4">4. Adresses MAC</a><a href="#e5">5. Entrées texte</a><a href="#e6">6. template.yaml</a><a href="#e7">7. Tester</a><a href="#e8">8. Carte</a><a href="#depannage">Dépannage</a></nav>
+    </div>
+    <div class="fig"><svg viewBox="0 0 640 330" role="img" aria-label="Schéma : la voiture se connecte en Bluetooth au téléphone, l'app Companion envoie la connexion et la position à Home Assistant, qui place la voiture sur la carte">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--blue)"/></marker></defs>
+      <rect x="10" y="20" width="620" height="290" rx="22" fill="var(--bg)" stroke="var(--line)"/>
+      <g fill="none" stroke="var(--blue)" stroke-width="3" marker-end="url(#ar)">
+        <path d="M200 105H262" stroke-dasharray="7 7"/><path d="M380 105H442"/><path d="M500 175V215"/>
+      </g>
+      <text x="231" y="92" text-anchor="middle" class="s">Bluetooth</text>
+      <g transform="translate(36 52)">
+        <ellipse cx="80" cy="102" rx="78" ry="7" fill="var(--line)"/>
+        <path d="M10 70Q10 52 30 48L52 22Q60 14 76 14H108Q122 14 130 26L144 48Q158 52 158 70V86H10Z" fill="var(--acc)"/>
+        <path d="M58 26H76V48H44ZM84 26H106Q114 26 120 36L128 48H84Z" fill="var(--bg)" opacity=".85"/>
+        <circle cx="42" cy="88" r="14" fill="var(--ink)"/><circle cx="126" cy="88" r="14" fill="var(--ink)"/>
+        <circle cx="42" cy="88" r="5" fill="var(--card)"/><circle cx="126" cy="88" r="5" fill="var(--card)"/>
+      </g>
+      <text x="116" y="190" text-anchor="middle" id="figCar">Voiture</text><text x="116" y="210" text-anchor="middle" class="s">adresse MAC</text>
+      <g transform="translate(290 40)">
+        <rect width="64" height="122" rx="13" fill="var(--ink)"/><rect x="6" y="13" width="52" height="92" rx="5" fill="var(--soft)"/>
+        <path d="M24 46l16 14-8 7V33l8 7-16 14" fill="none" stroke="var(--blue)" stroke-width="3" stroke-linejoin="round"/>
+      </g>
+      <text x="322" y="190" text-anchor="middle">Téléphone</text><text x="322" y="210" text-anchor="middle" class="s">app Companion</text>
+      <image x="446" y="48" width="108" height="108" href="data:image/webp;base64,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"/>
+      <text x="500" y="182" text-anchor="middle" class="s" id="figEnt">binary_sensor.voiture_1</text>
+      <g transform="translate(410 222)">
+        <rect width="180" height="72" rx="10" fill="var(--soft)" stroke="var(--line)"/>
+        <path d="M0 30Q60 20 90 48T180 52M50 0Q60 40 36 72" stroke="var(--line)" stroke-width="6" fill="none"/>
+        <path d="M118 12a14 14 0 0 1 14 14c0 11-14 26-14 26s-14-15-14-26a14 14 0 0 1 14-14z" fill="var(--acc)"/><circle cx="118" cy="26" r="5" fill="#fff"/>
+      </g>
+      <text x="300" y="262" text-anchor="end">Carte</text><text x="300" y="282" text-anchor="end" class="s">position de la voiture</text>
+    </svg></div>
+  </div>
+</header>
+
+<style>
+.step{display:grid;grid-template-columns:52px minmax(0,1fr);gap:18px;padding-block:28px;border-bottom:1px solid var(--line)}
+.num{width:44px;height:44px;border-radius:50%;background:var(--blue);color:#fff;font:800 20px Figtree;display:grid;place-items:center}
+.mode{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:6px 0 12px}
+.mode button{font:600 14.5px Figtree;padding:10px 16px;min-height:44px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
+.mode button[aria-pressed=true]{background:var(--blue);color:#fff}
+.sticky{position:sticky;top:0;z-index:4;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)}
+.pY{display:none}body.isY .pY{display:block}body.isY .pW{display:none}
+ol.ui{padding-left:1.3em}ol.ui li{margin:7px 0}ol.ui ul{margin:4px 0;padding-left:1.1em}
+.k{display:inline-block;font-weight:600;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:0 7px}
+.val{font-family:"JetBrains Mono",monospace;font-size:.9em;background:var(--soft);padding:1px 6px;border-radius:4px;overflow-wrap:anywhere}
+.code{position:relative;margin:18px 0 14px}
+.code pre{background:var(--code);color:var(--codeink);border-radius:12px;padding:22px 18px 18px;margin:0;font:14px/1.6 "JetBrains Mono",monospace;max-height:460px}
+.code .lab{position:absolute;top:-11px;left:14px;font-size:12px;font-weight:700;background:var(--blue);color:#fff;padding:2px 9px;border-radius:6px;max-width:calc(100% - 80px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.copy{position:absolute;top:-17px;right:14px;width:36px;height:36px;padding:0;border-radius:50%;border:2px solid var(--bg);background:var(--blue);color:#fff;cursor:pointer;display:grid;place-items:center;box-shadow:0 4px 12px -4px rgba(3,137,201,.7);transition:transform .15s,background .2s}.copy::before{content:'';width:17px;height:17px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='12' height='12' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='12' height='12' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E") center/contain no-repeat}.copy::after{content:'';position:absolute;inset:-5px;border-radius:50%}.copy:hover{transform:scale(1.08)}.copy.ok{background:#2e7d32}.copy.ok::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E")}.copy .tipx{position:absolute;right:44px;top:50%;transform:translateY(-50%);background:var(--ink);color:var(--bg);font:600 12.5px Figtree;padding:4px 9px;border-radius:6px;white-space:nowrap;pointer-events:none}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:12px}summary{cursor:pointer;font-weight:600;min-height:28px}
+.note{border-left:4px solid var(--blue);background:var(--soft);padding:14px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.note.w{border-left-color:var(--acc);background:light-dark(#fff2ee,#2a1a15)}
+.gl{display:grid;gap:8px;margin:10px 0}.gl div{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--blue);border-radius:10px;padding:10px 14px}
+@media(max-width:600px){.step{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="etapes">
+  <div class="wrap">
+    <h2>② Mise en place</h2>
+    <div class="sticky">Affichage des instructions :
+      <div class="mode" role="group" aria-label="Méthode" style="margin:0 0 0 8px;vertical-align:middle"><button id="mW" type="button" aria-pressed="true">Interface web</button><button id="mY" type="button" aria-pressed="false">YAML</button></div>
+    </div>
+
+    <div class="step" id="e1"><div class="num">1</div><div>
+      <h2>Prérequis</h2>
+      <ol class="ui">
+        <li>L'app <b>Home Assistant Companion</b> sur chaque téléphone <b>Android</b> à suivre. Le capteur Bluetooth n'existe pas sur iPhone.</li>
+        <li>Chaque voiture appairée en Bluetooth avec les téléphones.</li>
+        <li>Les images des voitures dans <code class="o-dir">/config/www/images/voiture/</code> (redémarre une fois si tu viens de créer le dossier <code>www</code>).</li>
+        <li>Un éditeur de fichiers : <span class="k">Paramètres</span> → <span class="k">Modules complémentaires</span> → <span class="k">Boutique</span> → <b>File editor</b> ou <b>Studio Code Server</b>.</li>
+      </ol>
+    </div></div>
+
+    <div class="step" id="e2"><div class="num">2</div><div>
+      <h2>Régler l'app Companion</h2>
+      <p>Sur chaque téléphone, dans l'app : <span class="k">Paramètres</span> → <span class="k">Application compagnon</span> → <span class="k">Gérer les capteurs</span>.</p>
+      <ol class="ui">
+        <li><b>Connexion Bluetooth</b> : active le capteur (il est désactivé par défaut) et accepte la permission demandée.</li>
+        <li><b>Localisation en arrière-plan</b> : vérifie qu'elle est autorisée, pour que la position remonte écran éteint.</li>
+        <li><b>Mode haute précision</b> : dans <span class="k">Localisation en arrière-plan</span>, active-le et choisis tes voitures dans <span class="k">Déclencheur Bluetooth du mode haute précision</span>. Le téléphone enverra sa position toutes les quelques secondes pendant les trajets.</li>
+      </ol>
+      <p>Le téléphone crée deux entités avec le même nom de base, par exemple <span class="val">device_tracker.pixel_8</span> et <span class="val">sensor.pixel_8_bluetooth_connection</span>.</p>
+      <div class="note w"><b>Important :</b> le code retrouve le capteur Bluetooth à partir du nom du tracker. Si tu renommes l'une de ces deux entités, renomme l'autre de la même façon.</div>
+      <div class="note">Sans le mode haute précision, le téléphone envoie rarement sa position : la voiture semble figée sur la carte même si tout le reste est correct.</div>
+    </div></div>
+
+    <div class="step" id="e3"><div class="num">3</div><div>
+      <h2>Associer chaque téléphone à une personne</h2>
+      <ol class="ui">
+        <li><span class="k">Paramètres</span> → <span class="k">Personnes</span>.</li>
+        <li>Ouvre la personne et, dans <span class="k">Suivre l'appareil</span>, sélectionne le <span class="val">device_tracker</span> de son téléphone.</li>
+        <li>Recommence pour chaque conducteur.</li>
+      </ol>
+      <div class="note">Toutes les personnes de Home Assistant sont vérifiées automatiquement. Quand tu changes de téléphone, il suffit de refaire cette association : aucun code à modifier.</div>
+    </div></div>
+
+    <div class="step" id="e4"><div class="num">4</div><div>
+      <h2>Trouver l'adresse MAC de chaque voiture</h2>
+      <ol class="ui">
+        <li>Connecte ton téléphone au Bluetooth de la voiture.</li>
+        <li><span class="k">Outils de développement</span> → <span class="k">États</span>, cherche <span class="val">sensor.xxx_bluetooth_connection</span>.</li>
+        <li>Dans l'attribut <span class="val">connected_paired_devices</span>, repère la ligne de la voiture, de la forme <span class="val">AA:BB:CC:DD:EE:FF (Nom de la voiture)</span>.</li>
+        <li>Saisis cette adresse dans le champ <b>Adresse MAC</b> de la voiture, tout en haut de la page.</li>
+      </ol>
+    </div></div>
+
+    <div class="step" id="e5"><div class="num">5</div><div>
+      <h2>Créer une entrée texte par voiture</h2>
+      <p>L'adresse MAC est rangée dans une entrée texte : tu peux la changer plus tard sans toucher au code.</p>
+      <div class="pW">
+        <ol class="ui">
+          <li><span class="k">Paramètres</span> → <span class="k">Appareils et services</span> → onglet <span class="k">Entrées</span>.</li>
+          <li><span class="k">+ Créer une entrée</span> → <span class="k">Texte</span>.</li>
+          <li>Dans <b>Nom</b>, saisis exactement le nom indiqué ci-dessous, puis <span class="k">Créer</span>. Vérifie l'<b>ID de l'entité</b> dans ses paramètres (⚙).</li>
+          <li>Clique sur l'entrée créée, saisis l'adresse MAC et valide avec Entrée.</li>
+          <li>Recommence pour chaque voiture.</li>
+        </ol>
+        <div class="gl" id="glist"></div>
+        <div class="note">Avec cette méthode, la valeur est conservée au redémarrage et se modifie à tout moment depuis l'interface.</div>
+      </div>
+      <div class="pY">
+        <p>Colle ce bloc dans <code>configuration.yaml</code>, vérifie la configuration puis redémarre.</p>
+        <div class="code"><span class="lab">À coller dans configuration.yaml</span><button class="copy" type="button" aria-label="Copier le code" title="Copier"></button><pre id="yInput"></pre></div>
+        <div class="note w">Avec <code>initial</code>, la valeur revient à celle du YAML à chaque redémarrage. Pour changer une adresse MAC, modifie ce fichier.</div>
+      </div>
+    </div></div>
+
+    <div class="step" id="e6"><div class="num">6</div><div>
+      <h2>Ajouter les capteurs dans template.yaml</h2>
+      <p>Si ce n'est pas déjà fait, déclare le fichier dans <code>configuration.yaml</code> :</p>
+      <div class="code"><span class="lab">À coller dans configuration.yaml</span><button class="copy" type="button" aria-label="Copier le code" title="Copier"></button><pre>template: !include template.yaml</pre></div>
+      <p>Puis colle ce code dans <code>/config/template.yaml</code>. Si le fichier contient déjà d'autres templates, ajoute les voitures dans ta section <code>- binary_sensor:</code> existante.</p>
+      <div class="code"><span class="lab">/config/template.yaml</span><button class="copy" type="button" aria-label="Copier le code" title="Copier"></button><pre id="yTpl"></pre></div>
+      <details><summary>Comment ça marche</summary>
+        <ul>
+          <li><b><code>connexion</code></b> parcourt toutes les personnes, puis chacun de leurs trackers. Pour chacun, il cherche l'adresse MAC dans le capteur Bluetooth du même nom et renvoie la personne connectée (ex. <code>person.benjamin</code>), ou <code>-</code>.</li>
+          <li><b>L'état</b> est <i>activé</i> tant qu'un téléphone est connecté à la voiture.</li>
+          <li><b><code>latitude</code> / <code>longitude</code></b> suivent la personne connectée ; une fois déconnecté, la dernière position est gardée.</li>
+          <li><b>La ligne <code>_suivi</code></b> oblige Home Assistant à recalculer la position chaque fois qu'une personne bouge. Sans elle, la voiture pourrait rester bloquée sur la carte.</li>
+          <li><b><code>direction_url</code></b> ouvre Google Maps avec l'itinéraire vers la voiture.</li>
+        </ul>
+      </details>
+    </div></div>
+
+    <div class="step" id="e7"><div class="num">7</div><div>
+      <h2>Recharger et tester</h2>
+      <ol class="ui">
+        <li><span class="k">Outils de développement</span> → <span class="k">YAML</span> → <span class="k">Vérifier la configuration</span>.</li>
+        <li>Si tu viens d'ajouter <code>template: !include</code>, <b>redémarre</b>. Sinon, clique sur <span class="k">Entités de modèle</span>.</li>
+        <li><span class="k">Outils de développement</span> → <span class="k">Modèle</span>, colle le code ci-dessous, téléphone connecté à <b id="testCar">la voiture</b>.</li>
+      </ol>
+      <div class="code"><span class="lab">Test dans l'éditeur de modèles</span><button class="copy" type="button" aria-label="Copier le code" title="Copier"></button><pre id="yTest"></pre></div>
+      <p>Le résultat doit afficher la personne connectée, par exemple <span class="val">person.benjamin</span>, ou <span class="val">-</span> si aucun téléphone n'est connecté à cette voiture.</p>
+      <div class="note">Le résultat reste à <span class="val">-</span> ? Vérifie que le téléphone est connecté à <b>cette</b> voiture : l'adresse affichée dans <span class="val">connected_paired_devices</span> doit être celle de l'entrée texte testée.</div>
+    </div></div>
+
+    <div class="step" id="e8"><div class="num">8</div><div>
+      <h2>Afficher les voitures sur une carte</h2>
+      <p>Ajoute une carte au tableau de bord, passe en <span class="k">Éditeur de code</span> et colle :</p>
+      <div class="code"><span class="lab">Carte « Carte »</span><button class="copy" type="button" aria-label="Copier le code" title="Copier"></button><pre id="yMap"></pre></div>
+      <p>Et une carte Markdown qui dit qui conduit, avec un lien d'itinéraire vers chaque voiture :</p>
+      <div class="code"><span class="lab">Carte « Markdown »</span><button class="copy" type="button" aria-label="Copier le code" title="Copier"></button><pre id="yMd"></pre></div>
+      <div class="note">Le panneau <b>Map</b> du menu de gauche affiche aussi les voitures. Il regroupe les marqueurs proches dans une bulle (ex. « +5 ») : zoome pour voir une voiture garée près de la maison.</div>
+    </div></div>
+  </div>
+</section>
+
+<style>
+table{width:100%;border-collapse:collapse;margin-top:10px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-weight:600}}
+footer{color:var(--mute);font-size:14px}
+</style>
+<section class="band" id="depannage" style="background:var(--card)">
+  <div class="wrap">
+    <h2>Dépannage</h2>
+    <table class="stack">
+      <thead><tr><th>Problème</th><th>Cause probable</th><th>Solution</th></tr></thead>
+      <tbody>
+        <tr><td><code>connexion</code> reste à <code>-</code></td><td>Capteur Bluetooth désactivé, noms du tracker et du capteur différents, ou tracker non associé à une personne.</td><td>Reprends les étapes 2 et 3. Vérifie la valeur de l'entrée texte : deux-points entre chaque paire, pas d'espace.</td></tr>
+        <tr><td>La voiture ne bouge pas toujours</td><td>Le téléphone envoie rarement sa position, ou la ligne <code>_suivi</code> manque.</td><td>Active le mode haute précision (étape 2) et recolle le code de l'étape 6.</td></tr>
+        <tr><td>Figée dans le panneau Map seulement</td><td>Marqueur caché dans une bulle de regroupement, ou page restée ouverte en arrière-plan.</td><td>Zoome sur la bulle, recharge la page (F5 ou tirer vers le bas dans l'app).</td></tr>
+        <tr><td>Revenue à la maison après un redémarrage</td><td>Les attributs d'un template ne sont pas toujours restaurés.</td><td>Elle reprend sa place au prochain trajet.</td></tr>
+        <tr><td>La position a un léger retard au départ</td><td>La position suit la connexion à la mise à jour suivante.</td><td>Normal : quelques secondes avec le mode haute précision.</td></tr>
+        <tr><td>J'ai changé de téléphone</td><td>Le nouveau tracker n'est associé à personne.</td><td>Étapes 2 et 3 sur le nouveau téléphone, rien d'autre.</td></tr>
+        <tr><td>Image absente</td><td>Fichier absent de <code class="o-dir">/config/www/images/voiture/</code>.</td><td>Vérifie le nom du fichier, redémarre si le dossier <code>www</code> est neuf.</td></tr>
+      </tbody>
+    </table>
+    <footer><p>Fonctionne avec l'app Companion Android. Les noms de menus peuvent légèrement varier selon la version de Home Assistant.<br><b>Développé par BG-Solutions</b></p></footer>
+  </div>
+</section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const slug = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+const yq = t => '"' + String(t).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S = {cars: [{nom: 'Voiture 1', mac: '', img: ''}, {nom: 'Voiture 2', mac: '', img: ''}], prio: '', imgdir: ''};
+try { const s = JSON.parse(localStorage.getItem('tutoVoitures')); if (s && Array.isArray(s.cars) && s.cars.length) S = Object.assign(S, s); } catch (e) {}
+
+function drawRows() {
+  $('cars').innerHTML = S.cars.map((c, i) => `<div class="row" data-i="${i}">
+    <div><label for="n${i}">Nom de la voiture</label><input type="text" id="n${i}" data-k="nom" value="${esc(c.nom)}" placeholder="ex. Clio" autocomplete="off"><div class="eid" id="id${i}"></div></div>
+    <div><label for="m${i}">Adresse MAC</label><input type="text" id="m${i}" data-k="mac" value="${esc(c.mac)}" placeholder="AA:BB:CC:DD:EE:FF" autocomplete="off" spellcheck="false"><div class="eid" id="mk${i}"></div></div>
+    <div class="im"><label for="g${i}">Image (fichier dans le dossier des images)</label><input type="text" id="g${i}" data-k="img" value="${esc(c.img)}" placeholder="automatique : nom.png" autocomplete="off" spellcheck="false"></div>
+    <div class="x"><button class="del" type="button" aria-label="Retirer cette voiture" title="Retirer">×</button></div>
+  </div>`).join('');
+}
+function cars() {
+  const used = {};
+  return S.cars.map((c, i) => {
+    let id = slug(c.nom) || 'voiture_' + (i + 1);
+    if (used[id]) id += '_' + (i + 1); used[id] = 1;
+    const mac = (c.mac || '').trim().toUpperCase();
+    return {nom: (c.nom || '').trim() || 'Voiture ' + (i + 1), id, mac, ok: /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(mac), img: (c.img || '').trim() || id + '.png'};
+  });
+}
+const persLine = p => p
+  ? `{% set personnes = ['person.${p}'] + (states.person | map(attribute='entity_id') | reject('eq', 'person.${p}') | list) -%}`
+  : `{% set personnes = states.person | map(attribute='entity_id') | list -%}`;
+const connexion = (v, p, ind) => [
+  `{% set bt_mac_address = states('input_text.mac_${v.id}') | trim -%}`,
+  persLine(p),
+  `{% set ns = namespace(conn='-') -%}`,
+  `{% if bt_mac_address not in ['', 'unknown', 'unavailable'] -%}`,
+  `  {% for p in personnes if ns.conn == '-' -%}`,
+  `    {% for tracker in state_attr(p, 'device_trackers') or [] -%}`,
+  `      {% set bt_sensor = tracker | replace('device_tracker.', 'sensor.') ~ '_bluetooth_connection' -%}`,
+  `      {% set devices = state_attr(bt_sensor, 'connected_paired_devices') or [] -%}`,
+  `      {% if devices | select('search', bt_mac_address, true) | list | count > 0 -%}`,
+  `        {% set ns.conn = p -%}`,
+  `      {% endif -%}`,
+  `    {% endfor -%}`,
+  `  {% endfor -%}`,
+  `{% endif -%}`,
+  `{{ ns.conn }}`].map(l => ind + l).join('\n');
+const geo = a => `          ${a}: >
+            {% set _suivi = states.person | list -%}
+            {% set c = this.attributes.connexion | default('-') -%}
+            {% if c != '-' and state_attr(c, '${a}') is not none -%}
+              {{ state_attr(c, '${a}') }}
+            {% else -%}
+              {{ this.attributes.${a} | default(state_attr('zone.home', '${a}')) }}
+            {% endif -%}`;
+const voiture = (v, p, dir) => `      - name: ${yq(v.nom)}
+        unique_id: ${v.id}
+        state: "{{ this.attributes.connexion | default('-') != '-' }}"
+        picture: ${yq(dir + v.img)}
+        icon: mdi:car
+        attributes:
+          connexion: >
+${connexion(v, p, '            ')}
+${geo('latitude')}
+${geo('longitude')}
+          gps_accuracy: >
+            {% set _suivi = states.person | list -%}
+            {% set c = this.attributes.connexion | default('-') -%}
+            {% if c != '-' -%}
+              {{ state_attr(c, 'gps_accuracy') | default(0, true) }}
+            {% else -%}
+              {{ this.attributes.gps_accuracy | default(0) }}
+            {% endif -%}
+          direction_url: "https://www.google.com/maps/dir/?api=1&destination={{ this.attributes.latitude | default(state_attr('zone.home', 'latitude'))}}%2C{{ this.attributes.longitude | default(state_attr('zone.home', 'longitude')) }}"`;
+
+function render() {
+  try { localStorage.setItem('tutoVoitures', JSON.stringify(S)); } catch (e) {}
+  const L = cars(), p = slug(S.prio);
+  let raw = (S.imgdir || '').trim().replace(/\\/g, '/') || '/config/www/images/voiture/';
+  if (!raw.startsWith('/')) raw = '/' + raw; if (!raw.endsWith('/')) raw += '/';
+  let cfg, dir, okDir = true;
+  if (/^\/config\/www\//.test(raw)) { cfg = raw; dir = raw.replace(/^\/config\/www\//, '/local/'); }
+  else if (/^\/local\//.test(raw)) { dir = raw; cfg = raw.replace(/^\/local\//, '/config/www/'); }
+  else if (/^\/www\//.test(raw)) { cfg = '/config' + raw; dir = raw.replace(/^\/www\//, '/local/'); }
+  else { okDir = false; cfg = '/config/www' + raw; dir = '/local' + raw; }
+  document.querySelectorAll('.o-dir').forEach(e => e.textContent = cfg);
+  const h = $('dirHint'); h.className = 'hint' + (okDir ? '' : ' bad');
+  h.textContent = okDir ? 'Dans le code, ce dossier devient ' + dir + ' (/local/ = /config/www/).' : 'Le dossier doit être dans /config/www/ : on utilisera ' + cfg;
+  L.forEach((v, i) => {
+    const a = $('id' + i), b = $('mk' + i); if (!a) return;
+    a.textContent = 'binary_sensor.' + v.id;
+    b.className = 'eid' + (v.mac && !v.ok ? ' bad' : '');
+    b.textContent = !v.mac ? 'à saisir (étape 4)' : v.ok ? 'input_text.mac_' + v.id : 'format attendu : AA:BB:CC:DD:EE:FF';
+  });
+  document.querySelectorAll('.o-prio').forEach(e => e.textContent = p || '…');
+  $('figCar').textContent = L[0].nom; $('figEnt').textContent = 'binary_sensor.' + L[0].id;
+  $('glist').innerHTML = L.map(v => `<div><b>Nom :</b> <span class="val">${esc('MAC ' + v.nom)}</span> → <span class="val">input_text.mac_${esc(v.id)}</span><br><b>Valeur :</b> <span class="val">${esc(v.mac || 'AA:BB:CC:DD:EE:FF')}</span>${v.mac ? '' : ' <span class="bad">à remplacer</span>'}</div>`).join('');
+  $('yInput').textContent = 'input_text:\n' + L.map(v => `  mac_${v.id}:\n    name: ${yq('MAC ' + v.nom)}\n    initial: ${yq(v.mac || 'AA:BB:CC:DD:EE:FF')}`).join('\n');
+  $('yTpl').textContent = '- binary_sensor:\n' + L.map(v => voiture(v, p, dir)).join('\n\n');
+  $('yTest').textContent = connexion(L[0], p, '');
+  $('testCar').textContent = L[0].nom;
+  $('yMap').textContent = 'type: map\nentities:\n' + L.map(v => `  - entity: binary_sensor.${v.id}`).join('\n') + '\nhours_to_show: 24';
+  $('yMd').textContent = `type: markdown
+content: >
+  {% for v in [${L.map(v => `'binary_sensor.${v.id}'`).join(', ')}] %}
+  {% set c = state_attr(v, 'connexion') %}
+  **{{ state_attr(v, 'friendly_name') }}** :
+  {% if c not in [none, '-'] %}en route avec {{ state_attr(c, 'friendly_name') }}{% else %}garée{% endif %}
+  — [Itinéraire]({{ state_attr(v, 'direction_url') }})
+
+  {% endfor %}`;
+}
+
+$('cars').addEventListener('input', e => {
+  const r = e.target.closest('.row'); if (!r || !e.target.dataset.k) return;
+  S.cars[+r.dataset.i][e.target.dataset.k] = e.target.value; render();
+});
+$('cars').addEventListener('click', e => {
+  if (!e.target.closest('.del')) return;
+  if (S.cars.length === 1) { S.cars = [{nom: '', mac: '', img: ''}]; }
+  else S.cars.splice(+e.target.closest('.row').dataset.i, 1);
+  drawRows(); render();
+});
+$('addCar').addEventListener('click', () => {
+  S.cars.push({nom: 'Voiture ' + (S.cars.length + 1), mac: '', img: ''}); drawRows(); render();
+  const n = $('n' + (S.cars.length - 1)); n && n.focus();
+});
+$('prio').value = S.prio || ''; $('imgdir').value = S.imgdir || '';
+$('prio').addEventListener('input', e => { S.prio = e.target.value; render(); });
+$('imgdir').addEventListener('input', e => { S.imgdir = e.target.value; render(); });
+
+function mode(y) { document.body.classList.toggle('isY', y); $('mW').setAttribute('aria-pressed', !y); $('mY').setAttribute('aria-pressed', y); try { localStorage.setItem('tutoVoituresM', y ? 'Y' : 'W'); } catch (e) {} }
+$('mW').addEventListener('click', () => mode(false)); $('mY').addEventListener('click', () => mode(true));
+try { if (localStorage.getItem('tutoVoituresM') === 'Y') mode(true); } catch (e) {}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('.copy'); if (!b) return;
+  const pre = b.parentElement.querySelector('pre');
+  let msg = 'Copié';
+  try { await navigator.clipboard.writeText(pre.textContent); b.classList.add('ok'); }
+  catch (err) { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); msg = 'Sélectionné : Ctrl+C'; }
+  b.querySelector('.tipx')?.remove(); const tip = document.createElement('span'); tip.className = 'tipx'; tip.textContent = msg; b.appendChild(tip); b.setAttribute('aria-label', msg);
+  clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove('ok'); tip.remove(); b.setAttribute('aria-label', 'Copier le code'); }, 1600);
+});
+document.querySelectorAll('.stack tbody tr').forEach(r => [...r.cells].forEach((c, i) => c.dataset.l = ['Problème', 'Cause', 'Solution'][i]));
+
+drawRows(); render();
+}
+</script>
+</body>
+</html>
