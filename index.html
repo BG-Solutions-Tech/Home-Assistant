@@ -53,7 +53,7 @@
   .lead{color:var(--muted);max-width:620px;font-size:1.12rem}
 
   /* hero illustration */
-  .hero-ha{margin:8px auto 0;width:120px;height:120px}
+  .hero-ha{margin:8px auto 0;width:120px;height:120px;filter:drop-shadow(0 12px 30px rgba(24,188,242,.35))}
 
   /* sections */
   section{margin-top:64px}
@@ -189,24 +189,8 @@
       </svg>
     </div>
 
-    <!-- Illustration maison connectée -->
-    <svg class="hero-ha reveal" style="animation-delay:.1s" viewBox="0 0 120 120" aria-hidden="true">
-      <defs>
-        <linearGradient id="g3" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#41bdf5"/><stop offset="1" stop-color="#0b7fd1"/>
-        </linearGradient>
-      </defs>
-      <rect width="120" height="120" rx="30" fill="url(#g3)"/>
-      <path d="M60 22 24 54h10v40h52V54h10Z" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
-      <g stroke="#fff" stroke-width="3.5" stroke-linecap="round">
-        <line x1="60" y1="66" x2="60" y2="94"/>
-        <line x1="60" y1="78" x2="46" y2="66"/>
-        <line x1="60" y1="74" x2="74" y2="62"/>
-      </g>
-      <circle cx="60" cy="62" r="5" fill="#fff"/>
-      <circle cx="44" cy="63" r="4.5" fill="#fff"/>
-      <circle cx="76" cy="59" r="4.5" fill="#fff"/>
-    </svg>
+    <!-- Logo Home Assistant -->
+    <svg class="hero-ha reveal" style="animation-delay:.1s" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-label="Home Assistant"><path d="M512 473.3c0 17.6-14.4 32-32 32H32c-17.6 0-32-14.4-32-32v-192c0-17.6 10.2-42.2 22.6-54.6L233.4 16c12.4-12.4 32.8-12.4 45.2 0l210.8 210.8c12.4 12.4 22.6 37 22.6 54.6z" style="fill:#f2f4f9"/><path d="M489.4 226.7 278.6 16c-12.4-12.4-32.8-12.4-45.2 0L22.6 226.7C10.2 239.1 0 263.7 0 281.3v192c0 17.6 14.4 32 32 32h196.8l-86.7-86.7c-4.5 1.5-9.2 2.4-14.2 2.4-24.1 0-43.7-19.6-43.7-43.7s19.6-43.7 43.7-43.7 43.7 19.6 43.7 43.7c0 5-.9 9.7-2.4 14.2l67.5 67.5V211.8c-14.5-7.1-24.5-22-24.5-39.2 0-24.1 19.6-43.7 43.7-43.7s43.7 19.6 43.7 43.7c0 17.2-10 32.1-24.5 39.2v173.4l67.1-67.1c-1.3-4.2-2-8.6-2-13.2 0-24.1 19.6-43.7 43.7-43.7s43.7 19.6 43.7 43.7-19.6 43.7-43.7 43.7c-5.3 0-10.4-1-15.1-2.8l-93.7 93.7v65.9H480c17.6 0 32-14.4 32-32v-192c0-17.6-10.2-42.2-22.6-54.7" style="fill:#18bcf2"/></svg>
 
     <span class="badge reveal" style="animation-delay:.15s"><span class="dot"></span>bg-solutions-tech.github.io</span>
     <h1 class="reveal" style="animation-delay:.2s">Tutos <span>Home Assistant</span></h1>
