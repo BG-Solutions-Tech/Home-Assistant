@@ -7,7 +7,7 @@
 
 # 🏠 Tutos Home Assistant
 
-**Scripts, templates, entrées et automations prêts à l'emploi pour rendre ta maison plus intelligente.**
+**Scripts, templates, entrées, automations et Raspberry Pi : des tutos prêts à l'emploi pour rendre ta maison plus intelligente.**
 
 [![Site](https://img.shields.io/badge/Site-bg--solutions--tech.github.io-41bdf5?style=for-the-badge&logo=github)](https://bg-solutions-tech.github.io/Home-Assistant/)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Tutos-18BCF2?style=for-the-badge&logo=homeassistant&logoColor=white)](https://bg-solutions-tech.github.io/Home-Assistant/)
@@ -30,6 +30,7 @@ Tu peux aussi parcourir directement les dossiers du dépôt :
 | 🧩 **Templates** | Capteurs et tableaux de bord sur mesure | [`template/`](template/) |
 | 📍 **Entrées** | Helpers et capteurs d'aide | [`Entrees/`](Entrees/) |
 | ⚡ **Automations** | Actions déclenchées automatiquement | [`Automations/`](Automations/) |
+| 🍓 **Raspberry Pi** | Matériel et montages autour du Pi | [`raspberry_pi/`](raspberry_pi/) |
 
 ---
 
@@ -42,7 +43,8 @@ Home-Assistant/
 ├── scripts/       ← tutos scripts
 ├── template/      ← tutos templates
 ├── Entrees/       ← tutos entrées
-└── Automations/   ← tutos automations
+├── Automations/   ← tutos automations
+└── raspberry_pi/  ← tutos Raspberry Pi
 ```
 
 ## 🚀 Comment utiliser un tuto
