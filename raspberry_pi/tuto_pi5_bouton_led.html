@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tuto Raspberry Pi : bouton et LED d'état HA</title>
+<meta name="claude:search" content="Tutoriel Home Assistant en français pour ajouter à un Raspberry Pi 5 ou 4 sous Home Assistant OS un bouton marche/arrêt (GPIO3, et connecteur J2 sur le Pi 5), une LED bleue d'alimentation et une LED verte d'état de Home Assistant (fixe, clignotante en cas de défaut, éteinte à l'arrêt). Réglages en direct, schéma de câblage, étapes Interface web ou YAML, boutons Copier et dépannage.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clair, pratique, pas à pas, pour tout utilisateur de Home Assistant
+   IDEA: un Pi 5 qui montre son état d'un coup d'œil — bouton, LED bleue, LED verte
+   PICTURE: schéma SVG de câblage, broches mises à jour en direct
+   COLOUR and TYPE: blanc, bleu Home Assistant #0389c9 ; Figtree + JetBrains Mono
+   LAYOUT: bandeau titre + réglages + schéma, matériel et câblage, étapes avec bascule Interface web / YAML, dépannage */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111418);--ink:light-dark(#16191d,#e9edf1);--mute:light-dark(#5b6470,#9aa5b1);--line:light-dark(#e3e7ec,#2a3038);--card:light-dark(#f5f7f9,#181c22);--blue:light-dark(#0389c9,#41b6f0);--soft:light-dark(#eaf6fd,#10222e);--acc:#ff6e4a;--code:#0f1720;--codeink:#dfe8f1;--ledb:#2f8be6;--ledg:#3fae49}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1100px;margin:0 auto}
+h1,h2,h3{line-height:1.1;text-wrap:balance;margin:0 0 .5em}h2{font-size:clamp(26px,3.4vw,34px)}h3{font-size:19px;margin-top:1em}
+p{max-width:72ch}code{font-family:"JetBrains Mono",monospace;font-size:.9em;overflow-wrap:anywhere;background:var(--card);padding:1px 5px;border-radius:4px}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}a{color:var(--blue)}
+input:focus-visible,button:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.hero{background:linear-gradient(160deg,var(--soft),var(--bg) 75%)}
+.hgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+.hero h1{font-size:clamp(32px,4.6vw,48px);font-weight:800}
+.lead{font-size:18px;color:var(--mute)}
+.big{background:var(--bg);border:2px solid var(--blue);border-radius:16px;padding:16px 18px;margin-top:18px;box-shadow:0 8px 24px -14px rgba(3,137,201,.6)}
+.big>b{display:block;font-weight:700;margin-bottom:10px}
+.pair,.more{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.more{margin-top:12px}
+.pair label,.more label,.lab2{font-size:13.5px;font-weight:600;display:block;margin-bottom:4px}
+.pair input,.pair select{width:100%;font:600 17px Figtree,sans-serif;padding:11px 13px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:50px}
+.more input{width:100%;font:15px Figtree,sans-serif;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
+.full{grid-column:1/-1}
+.hint{font-size:13.5px;color:var(--mute);margin-top:6px}
+.radios{display:flex;flex-wrap:wrap;gap:8px}
+.radios label{display:inline-flex;align-items:center;gap:8px;font:500 14.5px Figtree,system-ui,sans-serif;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:8px 14px;min-height:44px;cursor:pointer;margin:0}
+.radios input{width:18px;height:18px;margin:0}
+.fig svg{width:100%;height:auto;display:block}.board{max-width:760px;margin:0 auto}
+.toc{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}.toc a{flex:none;text-decoration:none;font-weight:600;font-size:14px;padding:8px 14px;border-radius:99px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+@media(max-width:1000px){.hgrid{grid-template-columns:minmax(0,1fr)}}
+
+.card{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:22px}.card h3{margin-top:0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:22px}
+.mat{padding-left:1.2em;margin:0}.mat li{margin:6px 0}
+.leds{display:grid;gap:10px;margin-top:6px}
+.leds div{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.dot{width:20px;height:20px;border-radius:50%;border:2px solid var(--line)}
+.dot.on{background:var(--c);border-color:var(--c);box-shadow:0 0 10px var(--c)}
+.dot.blink{background:var(--c);border-color:var(--c);animation:bl 1s steps(1) infinite}
+.dot.fast{background:var(--c);border-color:var(--c);animation:bl .4s steps(1) infinite}
+.dot.frozen{background:var(--c);border-color:var(--c);opacity:.55}
+@keyframes bl{50%{opacity:.12}}
+
+.step{display:grid;grid-template-columns:52px minmax(0,1fr);gap:18px;padding-block:28px;border-bottom:1px solid var(--line)}
+.num{width:44px;height:44px;border-radius:50%;background:var(--blue);color:#fff;font:800 20px Figtree,system-ui,sans-serif;display:grid;place-items:center}
+.mode{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:6px 0 12px}
+.mode button{font:600 14.5px Figtree,system-ui,sans-serif;padding:10px 16px;min-height:44px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
+.mode button[aria-pressed=true]{background:var(--blue);color:#fff}
+.sticky{position:sticky;top:0;z-index:4;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)}
+body:not(.isY) .pY,body.isY .pW,body:not(.isH) .mH,body.isH .mS,body.isP4 .r5,body:not(.isP4) .r4,body.noSd .sd,body:not(.noSd) .nsd,body.p5ns .h56{display:none!important}
+ol.ui{padding-left:1.3em}ol.ui li{margin:7px 0}ol.ui ul{margin:4px 0;padding-left:1.1em}
+.k{display:inline-block;font-weight:600;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:0 7px}
+.val{font-family:"JetBrains Mono",monospace;font-size:.9em;background:var(--soft);padding:1px 6px;border-radius:4px;overflow-wrap:anywhere}
+.code{position:relative;margin:18px 0 14px}
+.code pre{background:var(--code);color:var(--codeink);border-radius:12px;padding:22px 18px 18px;margin:0;font:14px/1.6 "JetBrains Mono",monospace;max-height:460px}
+.code .lab{position:absolute;top:-11px;left:14px;font-size:12px;font-weight:700;background:var(--blue);color:#fff;padding:2px 9px;border-radius:6px;max-width:calc(100% - 80px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.copy{position:absolute;top:-17px;right:14px;width:36px;height:36px;padding:0;border-radius:50%;border:2px solid var(--bg);background:var(--blue);color:#fff;cursor:pointer;display:grid;place-items:center;box-shadow:0 4px 12px -4px rgba(3,137,201,.7);transition:transform .15s,background .2s}.copy::before{content:'';width:17px;height:17px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='12' height='12' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='12' height='12' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E") center/contain no-repeat}.copy::after{content:'';position:absolute;inset:-5px;border-radius:50%}.copy:hover{transform:scale(1.08)}.copy.ok{background:#2e7d32}.copy.ok::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E")}.copy .tipx{position:absolute;right:44px;top:50%;transform:translateY(-50%);background:var(--ink);color:var(--bg);font:600 12.5px Figtree,system-ui,sans-serif;padding:4px 9px;border-radius:6px;white-space:nowrap;pointer-events:none}
+.icopy{display:inline-grid;place-items:center;vertical-align:middle;width:30px;height:30px;margin-left:4px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--blue);cursor:pointer;position:relative}.icopy::before{content:"";width:15px;height:15px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='12' height='12' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='12' height='12' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E") center/contain no-repeat}.icopy::after{content:"";position:absolute;inset:-7px}.icopy.ok{background:#2e7d32;color:#fff;border-color:#2e7d32}.icopy .tipx{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);background:var(--ink);color:var(--bg);font:600 12.5px Figtree,system-ui,sans-serif;padding:4px 9px;border-radius:6px;white-space:nowrap;pointer-events:none}
+.mybtn{display:inline-flex;align-items:center;gap:10px;background:#18bcf2;color:#fff;font:700 15px Figtree,system-ui,sans-serif;text-decoration:none;padding:10px 16px;border-radius:10px;min-height:44px;margin:6px 8px 6px 0;box-shadow:0 6px 16px -8px rgba(3,137,201,.8)}.mybtn:hover{filter:brightness(1.08)}.mybtn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:none}.mybtn svg{width:20px;height:20px;flex:none}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:12px}summary{cursor:pointer;font-weight:600;min-height:28px}
+.note{border-left:4px solid var(--blue);background:var(--soft);padding:14px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.note.w{border-left-color:var(--acc);background:light-dark(#fff2ee,#2a1a15)}
+@media(max-width:600px){.step{grid-template-columns:minmax(0,1fr)}}
+
+table{width:100%;border-collapse:collapse;margin-top:10px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-weight:600}}
+footer{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+  <div class="wrap hgrid">
+    <div>
+      <h1>Raspberry Pi : un bouton marche/arrêt et deux LED d'état pour Home Assistant</h1>
+      <p class="lead">Un <b>bouton</b> pour allumer et éteindre proprement, une <b>LED bleue</b> qui montre que le Pi est alimenté, et une <b>LED verte</b> qui montre l'état de Home Assistant : fixe quand tout va bien, clignotante en cas de défaut, éteinte à l'arrêt.</p>
+      <div class="big">
+        <b>① Tes réglages</b>
+        <div class="pair">
+          <div class="full"><label for="model">Ton Raspberry Pi</label><select id="model"><option value="5">Raspberry Pi 5</option><option value="4">Raspberry Pi 4</option></select></div>
+          <div><label for="gpio">GPIO de la LED verte</label><select id="gpio"></select><div class="hint">Broche <b class="o-pin">11</b>, masse sur la broche <b class="o-gnd">9</b></div></div>
+          <div><label for="ledn">Nom de la LED verte dans HA</label><input type="text" id="ledn" placeholder="LED HA démarré" autocomplete="off"><div class="hint">Entité : <code class="o-led">switch.led_ha_demarre</code></div></div>
+          <div class="full"><span class="lab2">Bouton</span>
+            <div class="radios"><label><input type="checkbox" id="sdOpt" checked> Arrêt propre par le bouton (via Home Assistant)</label></div>
+            <div class="hint">Décoché : le bouton sert seulement à allumer le Pi, l'arrêt se fait depuis Home Assistant.</div>
+          </div>
+          <div class="full"><span class="lab2">Comportement de la LED verte</span>
+            <div class="radios" role="radiogroup" aria-label="Comportement de la LED verte">
+              <label><input type="radio" name="lm" value="S" checked> Simple : fixe / clignote</label>
+              <label><input type="radio" name="lm" value="H"> Battement de cœur (détecte aussi un plantage)</label>
+            </div>
+          </div>
+        </div>
+        <details style="margin-top:12px"><summary>Ce qui compte comme un défaut</summary>
+          <div class="more">
+            <div class="full"><label for="watch">Entités à surveiller, séparées par des virgules</label><input type="text" id="watch" placeholder="sensor.onduleur_garage_etat, sensor.nas_etat" autocomplete="off"><div class="hint">Défaut si l'une d'elles est <i>indisponible</i> ou <i>inconnue</i>. Laisse vide pour ne pas en surveiller.</div></div>
+            <div><label for="dske">Capteur d'utilisation du disque</label><input type="text" id="dske" placeholder="sensor.system_monitor_utilisation_du_disque"></div>
+            <div><label for="dsks">Seuil disque (%)</label><input type="number" id="dsks" placeholder="90" min="1" max="100"></div>
+            <div><label for="tmpe">Capteur de température du processeur</label><input type="text" id="tmpe" placeholder="sensor.system_monitor_temperature_du_processeur"></div>
+            <div><label for="tmps">Seuil température (°C)</label><input type="number" id="tmps" placeholder="80" min="30" max="100"></div>
+          </div>
+        </details>
+        <div class="hint">Tout le code de la page se met à jour pendant que tu tapes. Tes réglages restent dans ce navigateur.</div>
+      </div>
+      <nav class="toc"><a href="#materiel">Matériel et câblage</a><a href="#e1">1. Prérequis</a><a href="#e2">2. Bouton</a><a href="#e3">3. LED</a><a href="#e4">4. GPIO</a><a href="#e5">5. Capteur défaut</a><a href="#e6">6. Automatisations</a><a href="#e7">7. Tester</a><a href="#depannage">Dépannage</a></nav>
+    </div>
+    <div class="fig" aria-label="Schéma de câblage : LED bleue sur 5V, LED verte sur un GPIO, bouton sur GPIO3">
+      <svg id="heroSvg" viewBox="0 0 640 480" role="img"><title>Schéma de câblage</title>
+        <g font-family="Figtree,system-ui,sans-serif" font-size="14">
+          <g fill="var(--card)" stroke="var(--line)" stroke-width="1.2">
+            <rect x="20" y="40" width="165" height="36" rx="6" style="stroke:#e05a3a"/>
+            <rect x="20" y="94" width="165" height="36" rx="6"/>
+            <rect x="20" y="164" width="165" height="36" rx="6" style="stroke:var(--blue)"/>
+            <rect x="20" y="218" width="165" height="36" rx="6"/>
+            <rect class="h56" x="20" y="290" width="165" height="36" rx="6" style="stroke:#e9a23b"/>
+            <rect class="h56" x="20" y="344" width="165" height="36" rx="6"/>
+          </g>
+          <g fill="var(--ink)" font-weight="700" text-anchor="middle">
+            <text x="102" y="63">Pin 2 · 5V</text>
+            <text x="102" y="117">Pin 25 · GND</text>
+            <text x="102" y="187">Pin <tspan class="o-pin">11</tspan> · GPIO<tspan class="o-gpio">17</tspan></text>
+            <text x="102" y="241">Pin <tspan class="o-gnd">9</tspan> · GND</text>
+            <text class="h56" x="102" y="313">Pin 5 · GPIO3</text>
+            <text class="h56" x="102" y="367">Pin 6 · GND</text>
+          </g>
+          <g fill="none" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round">
+            <path d="M185 58H215"/><path d="M275 58H335"/><path d="M351 58H400V112H185"/>
+            <path d="M185 182H215"/><path d="M275 182H335"/><path d="M351 182H400V236H185"/>
+            <g class="h56"><path d="M185 308H240V335H256"/><path d="M344 335H370V362H185"/>
+            <path d="M255 318H345"/><path d="M300 318V304"/>
+            <circle cx="260" cy="335" r="4"/><circle cx="340" cy="335" r="4"/></g>
+            <path class="r5 sd" d="M300 318V407" stroke-dasharray="4 4" stroke-width="1"/>
+            <rect x="215" y="50" width="60" height="16" rx="2"/><rect x="215" y="174" width="60" height="16" rx="2"/>
+            <line x1="351" y1="47" x2="351" y2="69"/><line x1="351" y1="171" x2="351" y2="193"/>
+            <path d="M342 44l8-8M347 47l8-8" stroke="var(--ledb)" stroke-width="1.4"/>
+            <path d="M342 168l8-8M347 171l8-8" stroke="var(--ledg)" stroke-width="1.4"/>
+          </g>
+          <polygon points="335,47 335,69 351,58" fill="var(--ledb)"/>
+          <polygon points="335,171 335,193 351,182" fill="var(--ledg)"/>
+          <g fill="var(--mute)" font-size="12" text-anchor="middle"><text x="245" y="40">330 Ω</text><text x="245" y="164">330 Ω</text></g>
+          <g fill="var(--ink)" font-weight="700"><text x="420" y="53">LED bleue</text><text x="420" y="177">LED verte</text><text class="h56" x="420" y="330">Bouton poussoir</text></g>
+          <g fill="var(--mute)" font-size="13"><text x="420" y="71">Pi alimenté</text><text x="420" y="195">État de Home Assistant</text>
+            <text class="r4" x="420" y="348">1 contact NO (momentané)</text><text class="r4 sd" x="420" y="366" font-size="12">arrêt propre et allumage</text><text class="r4 nsd" x="420" y="366" font-size="12">allumage seulement</text>
+            <text class="r5 sd" x="420" y="348">Contact 1 : arrêt propre</text>
+          <g id="j2g" class="r5">
+            <rect x="20" y="400" width="165" height="48" rx="6" fill="var(--card)" stroke="var(--line)" stroke-width="1.2"/>
+            <text x="102" y="421" fill="var(--ink)" font-weight="700" text-anchor="middle">Connecteur J2</text>
+            <text x="102" y="439" fill="var(--mute)" font-size="12" text-anchor="middle">2 broches, près de BAT</text>
+            <g fill="none" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"><path d="M185 412H240V424H256"/><path d="M344 424H370V436H185"/><path d="M255 407H345"/><path class="nsd" d="M300 407V393"/>
+            <circle cx="260" cy="424" r="4"/><circle cx="340" cy="424" r="4"/></g>
+            <text class="sd" x="420" y="428" fill="var(--mute)" font-size="13">Contact 2 : allumage</text>
+            <text class="sd" x="420" y="446" fill="var(--mute)" font-size="12">(bouton à 2 contacts NO liés)</text>
+            <text class="nsd" x="420" y="420" fill="var(--ink)" font-weight="700">Bouton poussoir</text>
+            <text class="nsd" x="420" y="438" fill="var(--mute)" font-size="13">1 contact NO : allumage</text>
+          </g>
+          <text id="heroNote" x="320" y="472" fill="var(--mute)" font-size="12" text-anchor="middle">Triangle = anode (patte longue) côté résistance · barre = cathode côté GND</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</header>
+
+<section class="band" id="materiel" style="background:var(--card)">
+  <div class="wrap">
+    <h2>② Le matériel et le câblage</h2>
+    <div class="cols">
+      <div class="card" style="margin-top:0">
+        <h3>Ce qu'il te faut</h3>
+        <ul class="mat">
+          <li class="r5 sd">1 <b>bouton poussoir momentané à 2 contacts NO</b> (appelé <i>DPST</i> ou <i>2NO</i>) : un contact pour l'arrêt, l'autre pour l'allumage.</li>
+          <li class="r5">1 <b>barrette mâle 2 broches</b> (pas 2,54 mm) si le connecteur <b>J2</b> de ton Pi 5 n'a que des trous.</li>
+          <li class="r5 nsd">1 <b>bouton poussoir</b> à contact <b>normalement ouvert</b> (NO), momentané.</li>
+          <li class="r4">1 <b>bouton poussoir</b> à contact <b>normalement ouvert</b> (NO), momentané.</li>
+          <li>1 <b>LED bleue</b> et 1 <b>LED verte</b> de 3 ou 5 mm, <b>sans résistance intégrée</b>.</li>
+          <li>2 <b>résistances de 330 Ω</b>. Pour une LED bleue moins éblouissante, prends <b>1 kΩ</b>.</li>
+          <li><b>Choix de la LED verte</b> (alimentée en 3,3V par le GPIO) :
+            <ul>
+              <li><b>vert classique</b> (un peu jaunâtre) : résistance de <b>330 Ω</b> ;</li>
+              <li><b>vert vif / vert pur</b> : résistance de <b>100 Ω</b>, sinon elle éclaire très faiblement ;</li>
+              <li>évite les LED vendues « 5V » (résistance intégrée) : en 3,3V, elle éclairerait à peine.</li>
+            </ul>
+          </li>
+          <li>Des <b>fils Dupont femelle</b> pour les broches GPIO, de la gaine thermorétractable, un fer à souder.</li>
+        </ul>
+      </div>
+      <div class="card" style="margin-top:0">
+        <h3>Ce qu'indiquent les LED</h3>
+        <div class="leds">
+          <div><span class="dot on" style="--c:var(--ledb)"></span><span><b>Bleue allumée</b> : l'alimentation USB-C est branchée (même Pi arrêté).</span></div>
+          <div class="mS"><span class="dot on" style="--c:var(--ledg)"></span><span><b>Verte fixe</b> : Home Assistant est démarré, tout va bien.</span></div>
+          <div class="mS"><span class="dot blink" style="--c:var(--ledg)"></span><span><b>Verte clignotante</b> : Home Assistant tourne, mais un défaut est détecté depuis plus d'une minute.</span></div>
+          <div class="mH"><span class="dot blink" style="--c:var(--ledg)"></span><span><b>Verte clignote lentement</b> : Home Assistant est vivant, tout va bien.</span></div>
+          <div class="mH"><span class="dot fast" style="--c:var(--ledg)"></span><span><b>Verte clignote vite</b> : Home Assistant tourne, mais un défaut est détecté.</span></div>
+          <div class="mH"><span class="dot frozen" style="--c:var(--ledg)"></span><span><b>Verte figée</b> (fixe ou éteinte) : Home Assistant est planté ou arrêté.</span></div>
+          <div><span class="dot" style="--c:var(--ledg)"></span><span><b>Verte éteinte</b> : Home Assistant est arrêté.</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Où brancher sur le <span class="o-model">Pi 5</span></h3>
+      <p class="hint" style="margin-top:0">Vue de dessus, ports USB et Ethernet à droite. Les broches utilisées sont en couleur et se mettent à jour avec le GPIO choisi dans <b>① Tes réglages</b>.</p>
+      <div class="fig board"><svg viewBox="0 0 640 545" role="img" aria-label="Raspberry Pi vu de dessus avec les broches GPIO utilisées">
+        <g font-family="Figtree,system-ui,sans-serif">
+          <rect x="60" y="80" width="480" height="316" rx="18" fill="#2f7d4f" stroke="#1d5534" stroke-width="2"/>
+          <g fill="var(--bg)" stroke="#1d5534"><circle cx="80" cy="100" r="8"/><circle cx="80" cy="376" r="8"/><circle cx="407" cy="100" r="8"/><circle cx="407" cy="376" r="8"/></g>
+          <rect x="92" y="93" width="290" height="44" rx="4" fill="#1b1f24"/>
+          <g id="hdr"></g>
+          
+          <rect x="215" y="200" width="90" height="90" rx="6" fill="#c9ccd1" stroke="#8b9097"/>
+          <text x="260" y="250" fill="#3a3f45" font-size="12" text-anchor="middle" class="o-soc">BCM2712</text>
+          <rect x="330" y="210" width="60" height="70" rx="4" fill="#1b1f24"/>
+          <text x="360" y="249" fill="#c9ccd1" font-size="11" text-anchor="middle">RAM</text>
+          <g class="r5"><g fill="#b8bdc4" stroke="#7d838b">
+            <rect x="490" y="105" width="80" height="62" rx="3"/><rect x="490" y="187" width="80" height="62" rx="3"/><rect x="480" y="273" width="90" height="96" rx="3"/>
+          </g>
+          <g fill="#3a3f45" font-size="12" text-anchor="middle"><text x="530" y="140">USB</text><text x="530" y="222">USB</text><text x="525" y="325">Ethernet</text></g></g>
+          <g class="r4"><g fill="#b8bdc4" stroke="#7d838b">
+            <rect x="480" y="100" width="90" height="96" rx="3"/><rect x="490" y="216" width="80" height="62" rx="3"/><rect x="490" y="296" width="80" height="62" rx="3"/>
+            <rect x="362" y="378" width="30" height="30" rx="6"/>
+          </g>
+          <g fill="#3a3f45" font-size="12" text-anchor="middle"><text x="525" y="152">Ethernet</text><text x="530" y="251">USB</text><text x="530" y="331">USB</text></g>
+          <text x="377" y="372" fill="#e8f3ec" font-size="11" text-anchor="middle">Audio</text></g>
+          <rect x="92" y="380" width="46" height="28" rx="8" fill="#b8bdc4" stroke="#7d838b"/>
+          <text x="115" y="398" fill="#3a3f45" font-size="11" text-anchor="middle">USB-C</text>
+          <rect x="230" y="378" width="40" height="26" rx="3" fill="#b8bdc4" stroke="#7d838b"/>
+          <rect x="310" y="378" width="40" height="26" rx="3" fill="#b8bdc4" stroke="#7d838b"/>
+          <g fill="#e8f3ec" font-size="11" text-anchor="middle"><text x="250" y="372">HDMI 0</text><text x="330" y="372">HDMI 1</text></g>
+          <g class="r5"><rect x="150" y="350" width="30" height="16" rx="2" fill="#f2f2f2" stroke="#7d838b"/>
+          <text x="165" y="344" fill="#e8f3ec" font-size="11" text-anchor="middle">BAT</text>
+          <rect x="148" y="374" width="34" height="18" rx="2" fill="#1b1f24" stroke="#e9a23b" stroke-width="2"/>
+          <circle cx="158" cy="383" r="4" fill="#d9b44a"/><circle cx="172" cy="383" r="4" fill="#d9b44a"/>
+          <path d="M165 392V440H200" fill="none" stroke="var(--ink)" stroke-width="1" stroke-dasharray="3 3"/>
+          <text x="206" y="436" fill="var(--ink)" font-size="14" font-weight="700">J2 : bouton marche/arrêt</text>
+          <text x="206" y="454" fill="var(--mute)" font-size="12">2 broches, entre le connecteur BAT et le bord de la carte</text></g>
+          <g font-size="12" fill="var(--ink)">
+            <circle cx="70" cy="485" r="6" fill="var(--ledb)"/><text x="82" y="489">LED bleue : 5V</text>
+            <circle cx="190" cy="485" r="5" fill="none" stroke="var(--ledb)" stroke-width="3"/><text x="202" y="489">masse LED bleue</text>
+            <circle cx="320" cy="485" r="6" fill="var(--ledg)"/><text x="332" y="489">LED verte : GPIO</text>
+            <circle cx="450" cy="485" r="5" fill="none" stroke="var(--ledg)" stroke-width="3"/><text x="462" y="489">masse LED verte</text>
+            <g class="h56"><circle cx="190" cy="510" r="6" fill="#e9a23b"/><text x="202" y="514">Bouton : GPIO3</text>
+            <circle cx="320" cy="510" r="5" fill="none" stroke="#e9a23b" stroke-width="3"/><text x="332" y="514">masse bouton</text></g>
+          </g>
+          <text x="320" y="538" fill="var(--mute)" font-size="12" text-anchor="middle">Broche 1 : le carré en bas à gauche · rangée du haut (bord) : paires · rangée du bas : impaires</text>
+        </g>
+      </svg></div>
+    </div>
+    <div class="card">
+      <h3>Les connexions</h3>
+      <table class="stack" id="wires">
+        <thead><tr><th>De</th><th>Vers</th><th>Remarque</th></tr></thead>
+        <tbody>
+          <tr><td>Broche <b>2</b> (5V)</td><td>Résistance 330 Ω → <b>patte longue</b> de la LED bleue</td><td>Pas de logiciel : allumée dès que le Pi reçoit du courant.</td></tr>
+          <tr><td>Patte courte de la LED bleue</td><td>Broche <b>25</b> (GND)</td><td><span class="h56">La broche 6 est prise par le bouton.</span></td></tr>
+          <tr><td>Broche <b class="o-pin">11</b> (GPIO<span class="o-gpio">17</span>)</td><td>Résistance 330 Ω → <b>patte longue</b> de la LED verte</td><td>Pilotée par Home Assistant, environ 4 mA en 3,3 V.</td></tr>
+          <tr><td>Patte courte de la LED verte</td><td>Broche <b class="o-gnd">9</b> (GND)</td><td></td></tr>
+          <tr class="h56"><td>Broche <b>5</b> (GPIO3)</td><td>Bouton<span class="r5"> (contact 1)</span>, 1ʳᵉ borne</td><td class="r4"><span class="sd">Arrêt propre via Home Assistant, et allumage</span><span class="nsd">Allumage</span> du Pi 4 arrêté.</td><td class="r5">Arrêt propre via Home Assistant.</td></tr>
+          <tr class="h56"><td>Broche <b>6</b> (GND)</td><td>Bouton<span class="r5"> (contact 1)</span>, 2ᵉ borne</td><td>Pas de polarité, pas de résistance.</td></tr>
+          <tr class="r5"><td>Connecteur <b>J2</b> (2 broches)</td><td>Bouton<span class="sd"> (contact 2)</span>, les 2 bornes</td><td>Allumage du Pi 5 arrêté. Pas de polarité.</td></tr>
+        </tbody>
+      </table>
+      <p class="hint">Les broches sont numérotées de 1 à 40 : la broche 1 a une pastille carrée, au bout opposé aux ports USB. Les impaires sont sur la rangée intérieure, les paires (dont le 5V) sur la rangée du bord de la carte.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="etapes">
+  <div class="wrap">
+    <h2>③ Mise en place</h2>
+    <div class="sticky">Affichage des instructions :
+      <div class="mode" role="group" aria-label="Méthode" style="margin:0 0 0 8px;vertical-align:middle"><button id="mW" aria-pressed="true">Interface web</button><button id="mY" aria-pressed="false">YAML</button></div>
+    </div>
+
+    <div class="step" id="e1"><div class="num">1</div><div>
+      <h2>Prérequis</h2>
+      <ol class="ui">
+        <li>Home Assistant OS installé sur le <span class="o-model">Raspberry Pi 5</span> et <b>à jour</b> (<span class="k">Paramètres</span> → <span class="k">Système</span> → <span class="k">Mises à jour</span>). Home Assistant <b>2024.10 ou plus récent</b> pour la syntaxe utilisée ici.</li>
+        <li>Pour installer l'intégration de l'étape 4, l'un des deux :
+          <ul>
+            <li><b>Marketplace</b> : intégré à Home Assistant depuis la version <b>2026.11</b>, dans <span class="k">Paramètres</span>. S'il n'apparaît pas, ouvre l'adresse de ton instance suivie de <span class="val">/config/integrations/integration/marketplace</span>.</li>
+            <li><b>HACS</b> : pour les versions plus anciennes. S'il n'est pas installé, suis la procédure officielle sur <a href="https://hacs.xyz/docs/use/" target="_blank" rel="noopener">hacs.xyz</a>.</li>
+          </ul>
+        </li>
+        <li>L'intégration <b>System Monitor</b> pour surveiller le disque et la température : <span class="k">Paramètres</span> → <span class="k">Appareils et services</span> → <span class="k">+ Ajouter une intégration</span> → <b>System Monitor</b>. Active ensuite les entités <i>Utilisation du disque</i> et <i>Température du processeur</i> (elles sont désactivées par défaut).</li>
+        <li>Un éditeur de fichiers : <span class="k">Paramètres</span> → <span class="k">Modules complémentaires</span> → <span class="k">Boutique</span> → <b>File editor</b> ou <b>Studio Code Server</b>.</li>
+      </ol>
+      <div class="note w"><b>Câble toujours Pi éteint et débranché.</b> Un court-circuit entre le 5V et une broche GPIO peut détruire le Pi.</div>
+    </div></div>
+
+    <div class="step" id="e2"><div class="num">2</div><div>
+      <h2>Brancher le bouton marche/arrêt</h2>
+      <div class="note w r5"><b>Home Assistant OS ne gère pas le bouton d'alimentation du Pi 5.</b> Un appui court sur le bouton intégré (ou sur J2) ne fait rien quand Home Assistant tourne, et un appui long coupe le courant sans arrêt propre.<span class="sd"> On utilise donc un bouton à <b>2 contacts</b> : le contact 1 est lu par Home Assistant pour lancer l'arrêt propre, le contact 2 sur J2 rallume le Pi.</span><span class="nsd"> Ici, le bouton sur J2 sert seulement à rallumer le Pi.</span></div>
+      <ol class="ui r5">
+        <li class="sd"><b>Contact 1</b> : une borne sur la broche <b>5</b> (GPIO3), l'autre sur la broche <b>6</b> (GND).</li>
+        <li>Repère <b>J2</b> : 2 broches au bord de la carte, entre le connecteur de la pile RTC (<i>BAT</i>) et le bord. Si J2 n'a que deux trous, soude-y la barrette 2 broches (ou directement les deux fils).</li>
+        <li><b><span class="sd">Contact 2</span><span class="nsd">Bouton</span></b> : ses deux bornes sur les deux broches de J2, dans n'importe quel sens.</li>
+      </ol>
+      <ol class="ui r4">
+        <li>Une borne du bouton sur la broche <b>5</b> (GPIO3), l'autre sur la broche <b>6</b> (GND).</li>
+      </ol>
+      <p class="r4">Le Pi 4 se rallume tout seul quand GPIO3 est relié à la masse alors qu'il est arrêté : c'est prévu dans son chargeur de démarrage, sans configuration.<span class="sd"> Quand il tourne, c'est Home Assistant qui lit le bouton (étapes 4 et 6).</span><span class="nsd"> Quand il tourne, le bouton ne fait rien.</span></p>
+      <div class="note">
+        <span class="sd"><b>Pi allumé</b> : maintiens le bouton <b>2 secondes</b> : Home Assistant lance l'arrêt propre (configuré aux étapes 4 et 6).<br></span>
+        <span class="nsd"><b>Pour arrêter le Pi</b> : <span class="k">Paramètres</span> → <span class="k">⋮</span> → <span class="k">Redémarrer Home Assistant</span> → <span class="k">Options avancées</span> → <span class="k">Arrêter le système</span>.<br></span>
+        <b>Pi arrêté, alimentation branchée</b> : un appui le rallume.<br>
+        <span class="r5"><b>Appui long sur J2</b> : coupure forcée par le Pi 5, sans arrêt propre. À garder pour le secours.</span>
+      </div>
+    </div></div>
+
+    <div class="step" id="e3"><div class="num">3</div><div>
+      <h2>Brancher les deux LED</h2>
+      <ol class="ui">
+        <li><b>LED bleue</b> : broche <b>2</b> (5V) → résistance → patte longue ; patte courte → broche <b>25</b> (GND).</li>
+        <li><b>LED verte</b> : broche <b class="o-pin">11</b> (GPIO<span class="o-gpio">17</span>) → résistance → patte longue ; patte courte → broche <b class="o-gnd">9</b> (GND).</li>
+        <li>Rebranche l'alimentation : la <b>LED bleue s'allume tout de suite</b>. Si elle reste éteinte, retourne-la (patte longue côté résistance).</li>
+      </ol>
+      <p>La LED verte reste éteinte pour l'instant : c'est Home Assistant qui la pilotera.</p>
+    </div></div>
+
+    <div class="step" id="e4"><div class="num">4</div><div>
+      <h2>Installer l'intégration GPIO</h2>
+      <p>Home Assistant n'a plus d'intégration GPIO intégrée depuis la version 2022.6. On utilise l'intégration personnalisée <b>Raspberry Pi GPIO</b> (<code>rpi_gpio</code>), compatible avec les Pi 4 et Pi 5.</p>
+      <div class="pW note"><b>Cette étape se fait en partie en YAML.</b> L'intégration ne se configure que dans <code>configuration.yaml</code>, même si tu fais tout le reste par l'interface.</div>
+      <ol class="ui">
+        <li><b>Ajoute le dépôt</b> en un clic : le bouton (<b>Marketplace</b> ou <b>HACS</b> selon ce que tu utilises) ouvre ta propre instance Home Assistant (la première fois, <i>My Home Assistant</i> te demande son adresse, par exemple <span class="val">http://homeassistant.local:8123</span>). Accepte l'ajout du dépôt <span class="val">https://github.com/thecode/ha-rpi_gpio</span><button class="icopy" data-copy="https://github.com/thecode/ha-rpi_gpio" aria-label="Copier l'adresse du dépôt" title="Copier"></button> en tant qu'<b>Intégration</b>, et connecte ton compte GitHub si on te le demande.<br>
+          <a class="mybtn" href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=thecode&amp;repository=ha-rpi_gpio&amp;category=integration" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg>Ouvrir dans le Marketplace</a><a class="mybtn alt" href="https://my.home-assistant.io/redirect/hacs_repository/?owner=thecode&amp;repository=ha-rpi_gpio&amp;category=integration" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg>Ouvrir dans HACS</a>
+          <details><summary>Ajouter le dépôt à la main</summary>
+            <p style="margin:8px 0 0"><b>Marketplace</b> : <span class="k">Paramètres</span> → <span class="k">Marketplace</span> → <span class="k">Dépôts personnalisés</span> (ou le bouton ci-dessous).<br><b>HACS</b> : <span class="k">HACS</span> → menu <span class="k">⋮</span> → <span class="k">Dépôts personnalisés</span>.<br>Colle <span class="val">https://github.com/thecode/ha-rpi_gpio</span><button class="icopy" data-copy="https://github.com/thecode/ha-rpi_gpio" aria-label="Copier l'adresse du dépôt" title="Copier"></button>, type <b>Intégration</b>, puis <span class="k">Ajouter</span>.</p>
+            <a class="mybtn alt" href="https://my.home-assistant.io/redirect/marketplace_repositories/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg>Dépôts personnalisés du Marketplace</a>
+          </details>
+        </li>
+        <li>Sur la page de <b>Raspberry Pi GPIO</b> (dans le Marketplace ou HACS) → <span class="k">Télécharger</span>.</li>
+        <li>Dans <code>/config/configuration.yaml</code>, ajoute le bloc ci-dessous. Si tu as déjà une section <code>switch:</code> ou <code>binary_sensor:</code>, ajoute seulement l'entrée <code>- platform: rpi_gpio</code> dedans.</li>
+        <li><span class="k">Outils de développement</span> → <span class="k">YAML</span> → <span class="k">Vérifier la configuration</span>, puis <span class="k">Redémarrer</span>.</li>
+      </ol>
+      <div class="code"><span class="lab">configuration.yaml</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="ySw"></pre></div>
+      <p><code>port</code> est le <b>numéro GPIO</b> (<span class="o-gpio">17</span>), pas le numéro de broche (<span class="o-pin">11</span>). Sur le Pi 4 comme sur le Pi 5, l'intégration trouve seule le bon contrôleur GPIO.</p>
+      <p class="sd">Le bloc crée aussi <span class="val">binary_sensor.bouton_arret</span> : il passe à <b>on</b> quand tu appuies sur le bouton (GPIO3 relié à la masse).</p>
+      <p><b>Test :</b> <span class="k">Paramètres</span> → <span class="k">Appareils et services</span> → <span class="k">Entités</span> → cherche <span class="val o-led">switch.led_ha_demarre</span> et bascule-le : la LED verte doit s'allumer et s'éteindre.<span class="sd"> Puis ouvre <span class="val">binary_sensor.bouton_arret</span> et appuie sur le bouton : il doit passer à <b>on</b>.</span></p>
+    </div></div>
+
+    <div class="step" id="e5"><div class="num">5</div><div>
+      <h2>Créer le capteur « HA en défaut »</h2>
+      <p>Ce capteur passe à <b>on</b> quand quelque chose ne va pas. Il regarde ce que tu as indiqué dans <b>① Tes réglages</b> → <i>Ce qui compte comme un défaut</i>.</p>
+      <div class="pW">
+        <ol class="ui">
+          <li><span class="k">Paramètres</span> → <span class="k">Appareils et services</span> → onglet <span class="k">Entrées</span>.</li>
+          <li><span class="k">+ Créer une entrée</span> → <span class="k">Modèle</span> → <span class="k">Modèle de capteur binaire</span>.</li>
+          <li><b>Nom</b> : <span class="val">HA en défaut</span>.</li>
+          <li><b>Modèle d'état</b> : colle le modèle ci-dessous. L'aperçu affiche l'état actuel.</li>
+          <li><b>Classe d'appareil</b> : <b>Problème</b>, puis <span class="k">Soumettre</span>.</li>
+          <li>Vérifie que l'ID de l'entité est <span class="val">binary_sensor.ha_en_defaut</span>.</li>
+        </ol>
+        <div class="code"><span class="lab">Modèle d'état</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="yTplW"></pre></div>
+      </div>
+      <div class="pY">
+        <ol class="ui">
+          <li>Ajoute le bloc ci-dessous dans <code>/config/configuration.yaml</code>. Si tu as déjà une section <code>template:</code>, ajoute seulement l'entrée <code>- binary_sensor:</code> dedans.</li>
+          <li><span class="k">Outils de développement</span> → <span class="k">YAML</span> → recharger <b>Entités de modèle</b> (redémarre si c'est ta première section <code>template:</code>).</li>
+        </ol>
+        <div class="code"><span class="lab">configuration.yaml</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="yTplY"></pre></div>
+      </div>
+      <div class="note">Pour vérifier les noms de tes entités : <span class="k">Outils de développement</span> → <span class="k">Modèle</span>, colle le modèle et regarde le résultat à droite. Une entité mal écrite est vue comme <i>inconnue</i>, donc comme un défaut.</div>
+    </div></div>
+
+    <div class="step" id="e6"><div class="num">6</div><div>
+      <h2>Créer les automatisations du bouton et de la LED verte</h2>
+      <p class="sd">La troisième automatisation lance l'arrêt propre du Pi quand le bouton est maintenu 2 secondes. Pour la LED : </p>
+      <p class="mS">Deux automatisations : une qui allume la LED en fixe ou la fait clignoter selon le capteur, une qui l'éteint à l'arrêt de Home Assistant. Le défaut doit durer <b>1 minute</b> avant de faire clignoter la LED, pour ignorer les coupures de quelques secondes.</p>
+      <p class="mH">Deux automatisations : un battement de cœur qui fait clignoter la LED en continu (lentement si tout va bien, vite en cas de défaut), et une qui l'éteint à l'arrêt de Home Assistant. Si Home Assistant plante, plus rien ne fait clignoter la LED : elle reste figée.</p>
+      <div class="pW">
+        <ol class="ui">
+          <li><span class="k">Paramètres</span> → <span class="k">Automatisations et scènes</span> → <span class="k">+ Créer une automatisation</span> → <span class="k">Créer une nouvelle automatisation</span>.</li>
+          <li>Menu <span class="k">⋮</span> → <span class="k">Modifier en YAML</span>, efface tout et colle la première automatisation, puis <span class="k">Enregistrer</span>.</li>
+          <li>Recommence avec la deuxième<span class="sd"> et la troisième</span>.</li>
+        </ol>
+        <div class="code"><span class="lab mS">Automatisation 1 — LED HA - état</span><span class="lab mH">Automatisation 1 — LED HA - battement de cœur</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="yA1W"></pre></div>
+        <div class="code"><span class="lab">Automatisation 2 — LED HA - éteindre à l'arrêt</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="yA2W"></pre></div>
+        <div class="code sd"><span class="lab">Automatisation 3 — Bouton - arrêt propre</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="yA3W"></pre></div>
+      </div>
+      <div class="pY">
+        <ol class="ui">
+          <li>Colle le bloc ci-dessous <b>à la fin</b> de <code>/config/automations.yaml</code> (c'est une liste : garde les tirets).</li>
+          <li><span class="k">Outils de développement</span> → <span class="k">YAML</span> → recharger <b>Automatisations</b>.</li>
+        </ol>
+        <div class="code"><span class="lab">automations.yaml</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="yAY"></pre></div>
+      </div>
+      <h3>Sortir la LED de l'historique</h3>
+      <p>Chaque clignotement est un changement d'état. Sans ce réglage, la base de données enregistre des milliers de lignes par heure. Ajoute ce bloc dans <code>configuration.yaml</code> (ou seulement la partie <code>exclude:</code> si tu as déjà une section <code>recorder:</code>), puis redémarre.</p>
+      <div class="code"><span class="lab">configuration.yaml</span><button class="copy" aria-label="Copier le code" title="Copier"></button><pre id="yRec"></pre></div>
+      <div class="pW note"><b>Pas de version interface pour ce réglage</b> : le recorder ne se configure qu'en YAML.</div>
+    </div></div>
+
+    <div class="step" id="e7"><div class="num">7</div><div>
+      <h2>Tester</h2>
+      <ol class="ui">
+        <li><b>Démarrage</b> : redémarre Home Assistant (<span class="k">Paramètres</span> → <span class="k">⋮</span> → <span class="k">Redémarrer Home Assistant</span>). La LED verte s'éteint pendant le redémarrage, puis <span class="mS">s'allume en fixe</span><span class="mH">clignote lentement</span>.</li>
+        <li><b>Défaut</b> : dans le capteur « HA en défaut », mets temporairement le seuil disque à <b>1</b> (<span class="pW">ouvre l'entrée → <span class="k">⚙</span> → <span class="k">Options de Modèle de capteur binaire</span></span><span class="pY">dans <code>configuration.yaml</code>, puis recharge <b>Entités de modèle</b></span>). Le capteur passe à <b>on</b> et la LED <span class="mS">clignote au bout d'une minute</span><span class="mH">clignote vite</span>. Remets ensuite le seuil d'origine.</li>
+        <li class="sd"><b>Arrêt</b> : maintiens le bouton 2 secondes. La LED verte s'éteint, puis le Pi s'arrête. Appuie de nouveau : il redémarre. La LED bleue reste allumée tant que l'alimentation est branchée.</li>
+        <li class="nsd"><b>Arrêt</b> : <span class="k">Paramètres</span> → <span class="k">⋮</span> → <span class="k">Redémarrer Home Assistant</span> → <span class="k">Options avancées</span> → <span class="k">Arrêter le système</span>. La LED verte s'éteint, puis le Pi s'arrête. Appuie sur le bouton : il redémarre.</li>
+        <li class="mH"><b>Plantage</b> (facultatif) : <span class="k">Paramètres</span> → <span class="k">Automatisations</span> → désactive « LED HA - battement de cœur » : la LED se fige, comme lors d'un plantage. Réactive-la ensuite.</li>
+      </ol>
+      <div class="note w"><b>Avant de débrancher le Pi</b>, attends que la LED verte soit éteinte et que la LED verte de la carte ne clignote plus.</div>
+    </div></div>
+  </div>
+</section>
+
+<section class="band" id="depannage" style="background:var(--card)">
+  <div class="wrap">
+    <h2>Dépannage</h2>
+    <table class="stack">
+      <thead><tr><th>Problème</th><th>Cause probable</th><th>Solution</th></tr></thead>
+      <tbody>
+        <tr><td>La LED bleue ne s'allume pas</td><td>LED à l'envers, ou fil sur la mauvaise broche.</td><td>Patte longue côté résistance et broche 2. Vérifie la masse sur la broche 25.</td></tr>
+        <tr><td>La LED verte éclaire très faiblement</td><td>LED vert vif (elle a besoin d'environ 3 V) ou LED « 5V » à résistance intégrée, sur un GPIO en 3,3V.</td><td>Remplace la résistance de 330 Ω par 100 Ω, ou prends une LED verte classique sans résistance intégrée.</td></tr>
+        <tr><td>La LED bleue éblouit</td><td>Les LED bleues sont très lumineuses.</td><td>Remplace la résistance de 330 Ω par 1 kΩ (environ 2 mA).</td></tr>
+        <tr class="sd"><td>Le bouton n'arrête pas le Pi</td><td><code>binary_sensor.bouton_arret</code> ne passe pas à on, ou appui trop court.</td><td>Vérifie les broches 5 et 6, maintiens 2 secondes, regarde la trace de l'automatisation « Bouton - arrêt propre ».</td></tr>
+        <tr class="sd"><td>Erreur GPIO3 « déjà utilisé » dans les journaux</td><td>Le bus I2C est activé (il utilise GPIO2 et GPIO3).</td><td>Si tu n'as aucun module I2C, retire <code>dtparam=i2c_arm=on</code> du <code>config.txt</code> de la partition de démarrage.</td></tr>
+        <tr class="r5"><td>Le Pi 5 ne se rallume pas</td><td>Bouton<span class="sd"> (contact 2)</span> mal branché sur J2, ou soudure défectueuse.</td><td>Vérifie J2. Le bouton intégré du Pi 5 doit aussi le rallumer.</td></tr>
+        <tr class="r4"><td>Le Pi 4 ne se rallume pas</td><td>L'alimentation a été coupée, ou GPIO3 n'est pas relié à la masse.</td><td>Le réveil par GPIO3 ne marche que Pi arrêté et alimenté. Sinon, débranche et rebranche l'USB-C.</td></tr>
+        <tr><td>L'entité <code class="o-led">switch.led_ha_demarre</code> n'existe pas</td><td>Intégration non téléchargée, erreur dans <code>configuration.yaml</code> ou pas de redémarrage.</td><td>Vérifie dans le Marketplace (ou HACS) que l'intégration est téléchargée, puis <span class="k">Paramètres</span> → <span class="k">Système</span> → <span class="k">Journaux</span> (cherche <i>rpi_gpio</i>).</td></tr>
+        <tr><td>L'entité bascule mais la LED verte reste éteinte</td><td>Numéro de broche mis à la place du numéro GPIO, LED à l'envers, ou mauvaise broche.</td><td><code>port: <span class="o-gpio">17</span></code> pour la broche <span class="o-pin">11</span>. Retourne la LED.</td></tr>
+        <tr><td>La LED clignote alors que tout va bien</td><td>Une entité surveillée est mal écrite ou réellement indisponible.</td><td>Teste le modèle dans <span class="k">Outils de développement</span> → <span class="k">Modèle</span>. Corrige la liste dans <b>① Tes réglages</b>, puis recolle le modèle.</td></tr>
+        <tr><td>La LED ne clignote jamais</td><td>Capteurs System Monitor désactivés ou nommés autrement.</td><td>Active-les et copie leur ID exact dans <b>① Tes réglages</b>.</td></tr>
+        <tr><td>La LED reste allumée après un plantage</td><td>En mode simple, plus rien ne pilote la LED quand HA est planté.</td><td>Passe en mode <b>Battement de cœur</b> dans <b>① Tes réglages</b>.</td></tr>
+        <tr><td>Le clignotement s'arrête après une modification d'automatisation</td><td>La boucle est stoppée au rechargement.</td><td>Elle repart toute seule grâce au déclencheur <code>automation_reloaded</code>. Sinon, lance l'automatisation à la main (<span class="k">⋮</span> → <span class="k">Exécuter</span>).</td></tr>
+        <tr><td>La base de données grossit vite</td><td>La LED est enregistrée dans l'historique.</td><td>Ajoute l'exclusion <code>recorder:</code> de l'étape 6 et redémarre.</td></tr>
+      </tbody>
+    </table>
+    <footer><p>Syntaxe YAML récente (<code>triggers:</code>, <code>actions:</code>) : Home Assistant 2024.10 ou plus récent ; Marketplace à partir de 2026.11, HACS avant. Les noms de menus peuvent légèrement varier selon la version.<br><b>Développé par BG-Solutions</b></p></footer>
+  </div>
+</section>
+
+<script>
+const $=id=>document.getElementById(id);
+const PINS=[[17,11,9],[27,13,14],[22,15,14],[23,16,14],[24,18,20],[25,22,20],[5,29,30],[6,31,30],[12,32,34],[13,33,34],[16,36,34],[26,37,39]];
+const slug=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
+const yq=s=>'"'+s.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"';
+$('gpio').innerHTML=PINS.map(p=>`<option value="${p[0]}">GPIO${p[0]} (broche ${p[1]})</option>`).join('');
+const IDS=['model','gpio','ledn','watch','dske','dsks','tmpe','tmps'];
+try{const s=JSON.parse(localStorage.getItem('tutoPi5Led')||'null');if(s){if(s.sd===false)$('sdOpt').checked=false;IDS.forEach(k=>{if(s[k]!=null)$(k).value=s[k]});if(s.lm==='H')document.querySelector('input[name=lm][value=H]').checked=true}}catch(e){}
+if(!$('gpio').value)$('gpio').value='17';
+
+function cfg(){
+  const g=+$('gpio').value||17,p=PINS.find(x=>x[0]===g)||PINS[0];
+  const name=$('ledn').value.trim()||'LED HA démarré';
+  const id=slug(name)||'led_ha_demarre';
+  const watch=[...new Set($('watch').value.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean))];
+  const n=(v,d)=>{const x=parseFloat(v);return isFinite(x)?x:d};
+  return{sd:$('sdOpt').checked,p4:$('model').value==='4',gpio:p[0],pin:p[1],gnd:p[2],name,led:'switch.'+id,id,watch,
+    dske:$('dske').value.trim()||'sensor.system_monitor_utilisation_du_disque',dsks:n($('dsks').value,90),
+    tmpe:$('tmpe').value.trim()||'sensor.system_monitor_temperature_du_processeur',tmps:n($('tmps').value,80),
+    hb:document.querySelector('input[name=lm]:checked').value==='H'};
+}
+const ind=(t,n)=>t.split('\n').map(l=>l?' '.repeat(n)+l:l).join('\n');
+
+function tpl(C){
+  let t='';
+  if(C.watch.length){
+    t+=`{% set surveilles = [\n${C.watch.map((w,i)=>`     '${w.replace(/'/g,'')}'${i<C.watch.length-1?',':''}`).join('\n')}\n   ] %}\n`;
+    t+=`{% set indispo = surveilles\n     | select('is_state', ['unavailable', 'unknown'])\n     | list | count %}\n`;
+    t+=`{{ indispo > 0\n   or states('${C.dske}') | float(0) > ${C.dsks}\n   or states('${C.tmpe}') | float(0) > ${C.tmps} }}`;
+  }else{
+    t+=`{{ states('${C.dske}') | float(0) > ${C.dsks}\n   or states('${C.tmpe}') | float(0) > ${C.tmps} }}`;
+  }
+  return t;
+}
+function a1(C){
+  if(C.hb) return `alias: LED HA - battement de cœur
+description: Clignote lentement si tout va bien, vite en cas de défaut
+mode: restart
+triggers:
+  - trigger: homeassistant
+    event: start
+  - trigger: event
+    event_type: automation_reloaded
+actions:
+  - repeat:
+      while:
+        - condition: template
+          value_template: "{{ true }}"
+      sequence:
+        - action: switch.toggle
+          target:
+            entity_id: ${C.led}
+        - delay:
+            milliseconds: >-
+              {{ 200 if is_state('binary_sensor.ha_en_defaut', 'on') else 1000 }}`;
+  return `alias: LED HA - état
+description: Fixe si tout va bien, clignote en cas de défaut
+mode: restart
+triggers:
+  - trigger: homeassistant
+    event: start
+  - trigger: event
+    event_type: automation_reloaded
+  - trigger: state
+    entity_id: binary_sensor.ha_en_defaut
+    to: "on"
+    for:
+      minutes: 1
+  - trigger: state
+    entity_id: binary_sensor.ha_en_defaut
+    to: "off"
+actions:
+  - if:
+      - condition: state
+        entity_id: binary_sensor.ha_en_defaut
+        state: "on"
+    then:
+      - repeat:
+          while:
+            - condition: state
+              entity_id: binary_sensor.ha_en_defaut
+              state: "on"
+          sequence:
+            - action: switch.toggle
+              target:
+                entity_id: ${C.led}
+            - delay:
+                milliseconds: 500
+    else:
+      - action: switch.turn_on
+        target:
+          entity_id: ${C.led}`;
+}
+function a3(C){
+  return `alias: Bouton - arrêt propre
+description: Arrête proprement le Raspberry Pi quand le bouton est maintenu 2 secondes
+mode: single
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.bouton_arret
+    to: "on"
+    for:
+      seconds: 2
+actions:
+  - action: hassio.host_shutdown`;
+}
+function a2(C){
+  return `alias: LED HA - éteindre à l'arrêt
+description: Éteint la LED verte quand Home Assistant s'arrête
+mode: single
+triggers:
+  - trigger: homeassistant
+    event: shutdown
+actions:
+  - action: switch.turn_off
+    target:
+      entity_id: ${C.led}`;
+}
+const item=(id,t)=>'- id: '+id+'\n'+ind(t,2).replace(/^  /,'  ');
+
+function board(C){
+  const X=c=>100+c*14.4;
+  const mark={2:['f','var(--ledb)','5V'],25:['r','var(--ledb)','GND']};
+  if(C.p4||C.sd){mark[5]=['f','#e9a23b','GPIO3'];mark[6]=['r','#e9a23b','GND']}
+  mark[C.pin]=['f','var(--ledg)','GPIO'+C.gpio];mark[C.gnd]=['r','var(--ledg)','GND'];
+  let h='',lab={top:[],bot:[]};
+  for(let n=1;n<=40;n++){
+    const c=Math.floor((n-1)/2),even=n%2===0,x=X(c),y=even?104:126,m=mark[n];
+    if(n===1){h+=`<rect x="${x-5}" y="${y-5}" width="10" height="10" fill="#d9b44a"/>`;lab.bot.push({n,x,y,t:'1',col:'#d9b44a'})}
+    else if(!m)h+=`<circle cx="${x}" cy="${y}" r="4" fill="#d9b44a"/>`;
+    if(m){h+=m[0]==='f'?`<circle cx="${x}" cy="${y}" r="6.5" fill="${m[1]}" stroke="#fff" stroke-width="1.5"/>`:`<circle cx="${x}" cy="${y}" r="5" fill="#1b1f24" stroke="${m[1]}" stroke-width="3"/>`;
+      (even?lab.top:lab.bot).push({n,x,y,t:n+' · '+m[2],col:m[1]})}
+  }
+  for(const row of ['top','bot']){
+    let right=-1e9;const up=row==='top',cy=up?56:172;
+    lab[row].sort((a,b)=>a.x-b.x).forEach(L=>{
+      const w=L.t.length*6.6+14;let cx=Math.max(L.x,right+w/2+6);right=cx+w/2;
+      h+=`<path d="M${L.x} ${up?L.y-7:L.y+7}L${L.x} ${up?cy+18:cy-18}L${cx} ${up?cy+11:cy-11}" fill="none" stroke="${L.col}" stroke-width="1.2"/>`;
+      h+=`<rect x="${cx-w/2}" y="${cy-11}" width="${w}" height="22" rx="11" fill="var(--bg)" stroke="${L.col}" stroke-width="1.5"/>`;
+      h+=`<text x="${cx}" y="${cy+4}" fill="var(--ink)" font-size="12" font-weight="700" text-anchor="middle">${L.t}</text>`;
+    });
+  }
+  $('hdr').innerHTML=h;
+}
+function render(){
+  const C=cfg();
+  try{const s={};IDS.forEach(k=>s[k]=$(k).value);s.lm=C.hb?'H':'S';s.sd=C.sd;localStorage.setItem('tutoPi5Led',JSON.stringify(s))}catch(e){}
+  document.body.classList.toggle('isH',C.hb);
+  document.body.classList.toggle('isP4',C.p4);
+  document.querySelectorAll('.o-model').forEach(e=>e.textContent=(e.closest('h3')?'Pi ':'Raspberry Pi ')+(C.p4?'4':'5'));
+  document.querySelectorAll('.o-soc').forEach(e=>e.textContent=C.p4?'BCM2711':'BCM2712');
+  const p5ns=!C.p4&&!C.sd;
+  document.body.classList.toggle('noSd',!C.sd);document.body.classList.toggle('p5ns',p5ns);
+  $('j2g').setAttribute('transform',p5ns?'translate(0,-110)':'');
+  $('heroSvg').setAttribute('viewBox',C.p4?'0 0 640 410':p5ns?'0 0 640 370':'0 0 640 480');$('heroNote').setAttribute('y',C.p4?402:p5ns?362:472);
+  board(C);
+  document.querySelectorAll('.o-pin').forEach(e=>e.textContent=C.pin);
+  document.querySelectorAll('.o-gnd').forEach(e=>e.textContent=C.gnd);
+  document.querySelectorAll('.o-gpio').forEach(e=>e.textContent=C.gpio);
+  document.querySelectorAll('.o-led').forEach(e=>e.textContent=C.led);
+  $('ySw').textContent=`switch:
+  - platform: rpi_gpio
+    switches:
+      - port: ${C.gpio}
+        name: ${yq(C.name)}
+        unique_id: ${C.id}${C.sd?`
+
+binary_sensor:
+  - platform: rpi_gpio
+    sensors:
+      - port: 3
+        name: "Bouton arrêt"
+        unique_id: bouton_arret
+        pull_mode: "UP"
+        invert_logic: true
+        bouncetime: 50`:''}`;
+  const T=tpl(C);
+  $('yTplW').textContent=T;
+  $('yTplY').textContent=`template:
+  - binary_sensor:
+      - name: "HA en défaut"
+        unique_id: ha_en_defaut
+        device_class: problem
+        state: >
+${ind(T,10)}`;
+  $('yA1W').textContent=a1(C);
+  $('yA2W').textContent=a2(C);
+  $('yA3W').textContent=a3(C);
+  $('yAY').textContent=item(C.hb?'led_ha_battement':'led_ha_etat',a1(C))+'\n\n'+item('led_ha_arret',a2(C))+(C.sd?'\n\n'+item('bouton_arret_propre',a3(C)):'');
+  $('yRec').textContent=`recorder:
+  exclude:
+    entities:
+      - ${C.led}`;
+}
+IDS.forEach(k=>$(k).addEventListener('input',render));
+$('sdOpt').addEventListener('change',render);
+document.querySelectorAll('input[name=lm]').forEach(r=>r.addEventListener('change',render));
+render();
+
+function mode(y){document.body.classList.toggle('isY',y);$('mW').setAttribute('aria-pressed',!y);$('mY').setAttribute('aria-pressed',y);try{localStorage.setItem('tutoPi5LedM',y?'Y':'W')}catch(e){}}
+$('mW').addEventListener('click',()=>mode(false));$('mY').addEventListener('click',()=>mode(true));
+try{if(localStorage.getItem('tutoPi5LedM')==='Y')mode(true)}catch(e){}
+document.addEventListener('click',async e=>{const ic=e.target.closest('.icopy');if(ic){let m='Copié';try{await navigator.clipboard.writeText(ic.dataset.copy);ic.classList.add('ok')}catch(err){m='Copie impossible'}ic.querySelector('.tipx')?.remove();const t=document.createElement('span');t.className='tipx';t.textContent=m;ic.appendChild(t);clearTimeout(ic._t);ic._t=setTimeout(()=>{ic.classList.remove('ok');t.remove()},1600);return}
+  const b=e.target.closest('.copy');if(!b)return;const pre=b.parentElement.querySelector('pre');const t=pre.textContent;
+  let msg='Copié';try{await navigator.clipboard.writeText(t);b.classList.add('ok')}catch(err){const r=document.createRange();r.selectNodeContents(pre);const s=getSelection();s.removeAllRanges();s.addRange(r);msg='Sélectionné : Ctrl+C'}
+  b.querySelector('.tipx')?.remove();const tip=document.createElement('span');tip.className='tipx';tip.textContent=msg;b.appendChild(tip);b.setAttribute('aria-label',msg);
+  clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('ok');tip.remove();b.setAttribute('aria-label','Copier le code')},1600)});
+document.querySelectorAll('.stack').forEach(tb=>{const h=[...tb.querySelectorAll('th')].map(x=>x.textContent);tb.querySelectorAll('tbody tr').forEach(r=>[...r.cells].forEach((c,i)=>c.dataset.l=h[i]||''))});
+</script>
+</body>
+</html>
