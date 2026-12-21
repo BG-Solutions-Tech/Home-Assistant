@@ -54,6 +54,8 @@ input:focus-visible,button:focus-visible,summary:focus-visible,select:focus-visi
 .dot.fast{background:var(--c);border-color:var(--c);animation:bl .4s steps(1) infinite}
 .dot.frozen{background:var(--c);border-color:var(--c);opacity:.55}
 @keyframes bl{50%{opacity:.12}}
+.dot.wink{background:var(--c);border-color:var(--c);box-shadow:0 0 10px var(--c);animation:wk 5s infinite}
+@keyframes wk{0%,95%{opacity:1}96%,100%{opacity:.12}}
 
 .step{display:grid;grid-template-columns:52px minmax(0,1fr);gap:18px;padding-block:28px;border-bottom:1px solid var(--line)}
 .num{width:44px;height:44px;border-radius:50%;background:var(--blue);color:#fff;font:800 20px Figtree,system-ui,sans-serif;display:grid;place-items:center}
@@ -95,7 +97,7 @@ footer{color:var(--mute);font-size:14px}
           <div><label for="gpio">GPIO de la LED verte</label><select id="gpio"></select><div class="hint">Broche <b class="o-pin">11</b>, masse sur la broche <b class="o-gnd">9</b></div></div>
           <div><label for="ledn">Nom de la LED verte dans HA</label><input type="text" id="ledn" placeholder="LED HA démarré" autocomplete="off"><div class="hint">Entité : <code class="o-led">switch.led_ha_demarre</code></div></div>
           <div class="full"><span class="lab2">Bouton</span>
-            <div class="radios"><label><input type="checkbox" id="sdOpt" checked> Arrêt propre par le bouton (via Home Assistant)</label></div>
+            <div class="radios"><label><input type="checkbox" id="sdOpt"> Arrêt propre par le bouton (via Home Assistant)</label></div>
             <div class="hint">Décoché : le bouton sert seulement à allumer le Pi, l'arrêt se fait depuis Home Assistant.</div>
           </div>
           <div class="full"><span class="lab2">Comportement de la LED verte</span>
@@ -203,9 +205,9 @@ footer{color:var(--mute);font-size:14px}
           <div><span class="dot on" style="--c:var(--ledb)"></span><span><b>Bleue allumée</b> : l'alimentation USB-C est branchée (même Pi arrêté).</span></div>
           <div class="mS"><span class="dot on" style="--c:var(--ledg)"></span><span><b>Verte fixe</b> : Home Assistant est démarré, tout va bien.</span></div>
           <div class="mS"><span class="dot blink" style="--c:var(--ledg)"></span><span><b>Verte clignotante</b> : Home Assistant tourne, mais un défaut est détecté depuis plus d'une minute.</span></div>
-          <div class="mH"><span class="dot blink" style="--c:var(--ledg)"></span><span><b>Verte clignote lentement</b> : Home Assistant est vivant, tout va bien.</span></div>
+          <div class="mH"><span class="dot wink" style="--c:var(--ledg)"></span><span><b>Verte fixe</b>, avec un bref clin d'œil toutes les 5 s : Home Assistant est vivant, tout va bien.</span></div>
           <div class="mH"><span class="dot fast" style="--c:var(--ledg)"></span><span><b>Verte clignote vite</b> : Home Assistant tourne, mais un défaut est détecté.</span></div>
-          <div class="mH"><span class="dot frozen" style="--c:var(--ledg)"></span><span><b>Verte figée</b> (fixe ou éteinte) : Home Assistant est planté ou arrêté.</span></div>
+          <div class="mH"><span class="dot frozen" style="--c:var(--ledg)"></span><span><b>Verte fixe sans clin d'œil</b> (ou bloquée éteinte) : Home Assistant est planté.</span></div>
           <div><span class="dot" style="--c:var(--ledg)"></span><span><b>Verte éteinte</b> : Home Assistant est arrêté.</span></div>
         </div>
       </div>
@@ -380,7 +382,7 @@ footer{color:var(--mute);font-size:14px}
       <h2>Créer les automatisations du bouton et de la LED verte</h2>
       <p class="sd">La troisième automatisation lance l'arrêt propre du Pi quand le bouton est maintenu 2 secondes. Pour la LED : </p>
       <p class="mS">Deux automatisations : une qui allume la LED en fixe ou la fait clignoter selon le capteur, une qui l'éteint à l'arrêt de Home Assistant. Le défaut doit durer <b>1 minute</b> avant de faire clignoter la LED, pour ignorer les coupures de quelques secondes.</p>
-      <p class="mH">Deux automatisations : un battement de cœur qui fait clignoter la LED en continu (lentement si tout va bien, vite en cas de défaut), et une qui l'éteint à l'arrêt de Home Assistant. Si Home Assistant plante, plus rien ne fait clignoter la LED : elle reste figée.</p>
+      <p class="mH">Deux automatisations : un battement de cœur qui garde la LED allumée en fixe avec un bref clin d'œil (0,2 s éteinte toutes les 5 s) quand tout va bien, et la fait clignoter vite en cas de défaut ; et une qui l'éteint à l'arrêt de Home Assistant. Si Home Assistant plante, plus rien ne fait les clins d'œil : la LED reste figée.</p>
       <div class="pW">
         <ol class="ui">
           <li><span class="k">Paramètres</span> → <span class="k">Automatisations et scènes</span> → <span class="k">+ Créer une automatisation</span> → <span class="k">Créer une nouvelle automatisation</span>.</li>
@@ -407,11 +409,11 @@ footer{color:var(--mute);font-size:14px}
     <div class="step" id="e7"><div class="num">7</div><div>
       <h2>Tester</h2>
       <ol class="ui">
-        <li><b>Démarrage</b> : redémarre Home Assistant (<span class="k">Paramètres</span> → <span class="k">⋮</span> → <span class="k">Redémarrer Home Assistant</span>). La LED verte s'éteint pendant le redémarrage, puis <span class="mS">s'allume en fixe</span><span class="mH">clignote lentement</span>.</li>
+        <li><b>Démarrage</b> : redémarre Home Assistant (<span class="k">Paramètres</span> → <span class="k">⋮</span> → <span class="k">Redémarrer Home Assistant</span>). La LED verte s'éteint pendant le redémarrage, puis <span class="mS">s'allume en fixe</span><span class="mH">s'allume en fixe, avec un bref clin d'œil toutes les 5 secondes</span>.</li>
         <li><b>Défaut</b> : dans le capteur « HA en défaut », mets temporairement le seuil disque à <b>1</b> (<span class="pW">ouvre l'entrée → <span class="k">⚙</span> → <span class="k">Options de Modèle de capteur binaire</span></span><span class="pY">dans <code>configuration.yaml</code>, puis recharge <b>Entités de modèle</b></span>). Le capteur passe à <b>on</b> et la LED <span class="mS">clignote au bout d'une minute</span><span class="mH">clignote vite</span>. Remets ensuite le seuil d'origine.</li>
         <li class="sd"><b>Arrêt</b> : maintiens le bouton 2 secondes. La LED verte s'éteint, puis le Pi s'arrête. Appuie de nouveau : il redémarre. La LED bleue reste allumée tant que l'alimentation est branchée.</li>
         <li class="nsd"><b>Arrêt</b> : <span class="k">Paramètres</span> → <span class="k">⋮</span> → <span class="k">Redémarrer Home Assistant</span> → <span class="k">Options avancées</span> → <span class="k">Arrêter le système</span>. La LED verte s'éteint, puis le Pi s'arrête. Appuie sur le bouton : il redémarre.</li>
-        <li class="mH"><b>Plantage</b> (facultatif) : <span class="k">Paramètres</span> → <span class="k">Automatisations</span> → désactive « LED HA - battement de cœur » : la LED se fige, comme lors d'un plantage. Réactive-la ensuite.</li>
+        <li class="mH"><b>Plantage</b> (facultatif) : <span class="k">Paramètres</span> → <span class="k">Automatisations</span> → désactive « LED HA - battement de cœur » : les clins d'œil s'arrêtent et la LED se fige, comme lors d'un plantage. Réactive-la ensuite.</li>
       </ol>
       <div class="note w"><b>Avant de débrancher le Pi</b>, attends que la LED verte soit éteinte et que la LED verte de la carte ne clignote plus.</div>
     </div></div>
@@ -451,7 +453,7 @@ const slug=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[
 const yq=s=>'"'+s.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"';
 $('gpio').innerHTML=PINS.map(p=>`<option value="${p[0]}">GPIO${p[0]} (broche ${p[1]})</option>`).join('');
 const IDS=['model','gpio','ledn','watch','dske','dsks','tmpe','tmps'];
-try{const s=JSON.parse(localStorage.getItem('tutoPi5Led')||'null');if(s){if(s.sd===false)$('sdOpt').checked=false;IDS.forEach(k=>{if(s[k]!=null)$(k).value=s[k]});if(s.lm==='H')document.querySelector('input[name=lm][value=H]').checked=true}}catch(e){}
+try{const s=JSON.parse(localStorage.getItem('tutoPi5Led2')||'null');if(s){if(s.sd===true)$('sdOpt').checked=true;IDS.forEach(k=>{if(s[k]!=null)$(k).value=s[k]});if(s.lm==='H')document.querySelector('input[name=lm][value=H]').checked=true}}catch(e){}
 if(!$('gpio').value)$('gpio').value='17';
 
 function cfg(){
@@ -480,7 +482,7 @@ function tpl(C){
 }
 function a1(C){
   if(C.hb) return `alias: LED HA - battement de cœur
-description: Clignote lentement si tout va bien, vite en cas de défaut
+description: Fixe avec un clin d'œil toutes les 5 s si tout va bien, clignote vite en cas de défaut
 mode: restart
 triggers:
   - trigger: homeassistant
@@ -493,12 +495,27 @@ actions:
         - condition: template
           value_template: "{{ true }}"
       sequence:
-        - action: switch.toggle
-          target:
-            entity_id: ${C.led}
-        - delay:
-            milliseconds: >-
-              {{ 200 if is_state('binary_sensor.ha_en_defaut', 'on') else 1000 }}`;
+        - if:
+            - condition: state
+              entity_id: binary_sensor.ha_en_defaut
+              state: "on"
+          then:
+            - action: switch.toggle
+              target:
+                entity_id: ${C.led}
+            - delay:
+                milliseconds: 250
+          else:
+            - action: switch.turn_on
+              target:
+                entity_id: ${C.led}
+            - delay:
+                seconds: 5
+            - action: switch.turn_off
+              target:
+                entity_id: ${C.led}
+            - delay:
+                milliseconds: 200`;
   return `alias: LED HA - état
 description: Fixe si tout va bien, clignote en cas de défaut
 mode: restart
@@ -590,7 +607,7 @@ function board(C){
 }
 function render(){
   const C=cfg();
-  try{const s={};IDS.forEach(k=>s[k]=$(k).value);s.lm=C.hb?'H':'S';s.sd=C.sd;localStorage.setItem('tutoPi5Led',JSON.stringify(s))}catch(e){}
+  try{const s={};IDS.forEach(k=>s[k]=$(k).value);s.lm=C.hb?'H':'S';s.sd=C.sd;localStorage.setItem('tutoPi5Led2',JSON.stringify(s))}catch(e){}
   document.body.classList.toggle('isH',C.hb);
   document.body.classList.toggle('isP4',C.p4);
   document.querySelectorAll('.o-model').forEach(e=>e.textContent=(e.closest('h3')?'Pi ':'Raspberry Pi ')+(C.p4?'4':'5'));
