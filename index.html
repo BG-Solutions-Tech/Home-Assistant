@@ -124,6 +124,7 @@
   .templates{--c:var(--acc);--glow:var(--acc)}
   .helpers{--c:var(--ok);--glow:var(--ok)}
   .automations{--c:var(--warn);--glow:var(--warn)}
+  .raspberry{--c:#ff5a7a;--glow:#ff5a7a}
 
   .soon{
     display:flex;align-items:center;justify-content:center;text-align:center;
@@ -194,7 +195,7 @@
 
     <span class="badge reveal" style="animation-delay:.15s"><span class="dot"></span>bg-solutions-tech.github.io</span>
     <h1 class="reveal" style="animation-delay:.2s">Tutos <span>Home Assistant</span></h1>
-    <p class="lead reveal" style="animation-delay:.25s">Scripts, templates, entrées et automations prêts à l'emploi pour rendre ta maison plus intelligente. Choisis un tuto et lance-toi.</p>
+    <p class="lead reveal" style="animation-delay:.25s">Scripts, templates, entrées, automations et Raspberry Pi : des tutos prêts à l'emploi pour rendre ta maison plus intelligente. Choisis un tuto et lance-toi.</p>
   </header>
 
   <!-- SCRIPTS -->
@@ -285,6 +286,26 @@
         <span class="path">/Automations/tuto_arret_onduleur</span>
       </a>
       <div class="soon">D'autres automations arrivent bientôt…</div>
+    </div>
+  </section>
+
+  <!-- RASPBERRY PI -->
+  <section class="reveal" style="animation-delay:.62s">
+    <div class="sec-head">
+      <div class="sec-ico" style="background:#33121c;color:#ff5a7a">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>
+      </div>
+      <div><h2>Raspberry Pi</h2><p>Matériel et montages autour du Pi</p></div>
+      <span class="count"></span>
+    </div>
+    <div class="grid">
+      <a class="card raspberry" href="raspberry_pi/tuto_pi5_bouton_led.html">
+        <div class="top"><span class="tag">raspberry pi</span><span class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg></span></div>
+        <h3>Bouton et LED sur Pi 5</h3>
+        <p>Ajoute un bouton et une LED sur ton Raspberry Pi 5 et pilote-les depuis Home Assistant.</p>
+        <span class="path">/raspberry_pi/tuto_pi5_bouton_led</span>
+      </a>
+      <div class="soon">D'autres tutos Raspberry Pi arrivent bientôt…</div>
     </div>
   </section>
 
