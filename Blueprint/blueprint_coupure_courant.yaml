@@ -130,8 +130,166 @@ blueprint:
           default: coupure-courant
           selector:
             text: {}
+        priorite:
+          name: Priorité
+          default: high
+          selector:
+            select: {options: [{label: Haute (immédiate), value: high}, {label: Normale, value: normal}]}
+        visibilite:
+          name: Visibilité sur écran verrouillé
+          default: private
+          selector:
+            select: {options: [{label: Contenu visible, value: public}, {label: Contenu masqué, value: private}, {label: Notification invisible, value: secret}]}
+        allumer_ecran:
+          name: Allumer l'écran à l'alerte (Android)
+          default: batterie
+          selector:
+            select: {options: [{label: Jamais, value: jamais}, {label: Seulement si un onduleur est sur batterie, value: batterie}, {label: Toujours, value: toujours}]}
+    s_alerte:
+      name: 5. Apparence de l'alerte
+      icon: mdi:flash-alert
+      collapsed: true
+      input:
+        a_icone:
+          name: Icône (mdi)
+          default: mdi:flash-alert
+          selector:
+            icon: {}
+        a_couleur_led:
+          name: Couleur LED (Android)
+          description: >-
+            Pour les téléphones qui ont un voyant. Un code hex est aussi accepté, ex. #FF9800.
+          default: yellow
+          selector:
+            select: {custom_value: true, options: [red, green, blue, yellow, cyan, magenta, teal, navy, olive, lime, silver, gray, black, white]}
+        a_couleur_accent:
+          name: Couleur accent / icône
+          default: [255, 152, 0]
+          selector:
+            color_rgb: {}
+        a_image_url:
+          name: URL image / logo
+          description: >-
+            Un fichier de /config/www/ s'écrit /local/..., ex. /local/images/logo/coupure.png
+          default: /local/images/logo/images.png
+          selector:
+            text: {}
+        a_sticky:
+          name: Notification collante
+          description: >-
+            Ne disparaît pas quand on la balaie.
+          default: true
+          selector:
+            boolean: {}
+        a_timeout:
+          name: Effacement automatique
+          description: >-
+            En secondes. 0 = elle reste affichée.
+          default: 0
+          selector:
+            number: {min: 0, max: 3600, step: 10, unit_of_measurement: s, mode: box}
+        a_clickaction:
+          name: Page ouverte au clic
+          description: >-
+            Ex. /dashboard-usage/securites
+          default: ""
+          selector:
+            text: {}
+    s_retour:
+      name: 6. Apparence du retour du courant
+      icon: mdi:power-plug
+      collapsed: true
+      input:
+        r_icone:
+          name: Icône (mdi)
+          default: mdi:power-plug
+          selector:
+            icon: {}
+        r_couleur_led:
+          name: Couleur LED (Android)
+          description: >-
+            Pour les téléphones qui ont un voyant. Un code hex est aussi accepté, ex. #FF9800.
+          default: green
+          selector:
+            select: {custom_value: true, options: [red, green, blue, yellow, cyan, magenta, teal, navy, olive, lime, silver, gray, black, white]}
+        r_couleur_accent:
+          name: Couleur accent / icône
+          default: [76, 175, 80]
+          selector:
+            color_rgb: {}
+        r_image_url:
+          name: URL image / logo
+          description: >-
+            Un fichier de /config/www/ s'écrit /local/..., ex. /local/images/logo/coupure.png
+          default: /local/images/logo/images.png
+          selector:
+            text: {}
+        r_sticky:
+          name: Notification collante
+          description: >-
+            Ne disparaît pas quand on la balaie.
+          default: false
+          selector:
+            boolean: {}
+        r_timeout:
+          name: Effacement automatique
+          description: >-
+            En secondes. 0 = elle reste affichée.
+          default: 0
+          selector:
+            number: {min: 0, max: 3600, step: 10, unit_of_measurement: s, mode: box}
+        r_clickaction:
+          name: Page ouverte au clic
+          description: >-
+            Ex. /dashboard-usage/securites
+          default: ""
+          selector:
+            text: {}
+    s_boutons:
+      name: 7. Boutons et ouverture d'app (alerte)
+      icon: mdi:gesture-tap-button
+      collapsed: true
+      input:
+        bouton1_titre:
+          name: Bouton 1 - texte
+          description: >-
+            Ex. FERMER. Laisse vide pour ne pas afficher de bouton.
+          default: ""
+          selector:
+            text: {}
+        bouton1_id:
+          name: Bouton 1 - identifiant
+          description: >-
+            À utiliser dans une autre automatisation pour réagir à l'appui.
+          default: COUPURE_BOUTON_1
+          selector:
+            text: {}
+        bouton2_titre:
+          name: Bouton 2 - texte
+          default: ""
+          selector:
+            text: {}
+        bouton2_id:
+          name: Bouton 2 - identifiant
+          default: COUPURE_BOUTON_2
+          selector:
+            text: {}
+        webview_cible:
+          name: Ouvrir directement une page de l'app
+          description: >-
+            Ouvre l'app sur cette page sans clic, à chaque mise à jour de l'alerte. Ex. /dashboard-usage/securites
+          default: ""
+          selector:
+            text: {}
+        app_a_lancer:
+          name: Lancer une autre app (Android)
+          description: >-
+            Nom du package, ex. org.videolan.vlc. Lancée à chaque mise à jour de l'alerte.
+          default: ""
+          selector:
+            text: {}
     s_actions:
-      name: 5. Actions en plus
+      name: 8. Actions en plus
       icon: mdi:playlist-plus
       collapsed: true
       input:
@@ -158,6 +316,29 @@ trigger_variables:
   niveau_retour: !input niveau_retour
   canal: !input canal
   tag_notif: !input tag_notif
+  priorite: !input priorite
+  visibilite: !input visibilite
+  allumer_ecran: !input allumer_ecran
+  a_icone: !input a_icone
+  a_couleur_led: !input a_couleur_led
+  a_couleur_accent: !input a_couleur_accent
+  a_image_url: !input a_image_url
+  a_sticky: !input a_sticky
+  a_timeout: !input a_timeout
+  a_clickaction: !input a_clickaction
+  r_icone: !input r_icone
+  r_couleur_led: !input r_couleur_led
+  r_couleur_accent: !input r_couleur_accent
+  r_image_url: !input r_image_url
+  r_sticky: !input r_sticky
+  r_timeout: !input r_timeout
+  r_clickaction: !input r_clickaction
+  bouton1_titre: !input bouton1_titre
+  bouton1_id: !input bouton1_id
+  bouton2_titre: !input bouton2_titre
+  bouton2_id: !input bouton2_id
+  webview_cible: !input webview_cible
+  app_a_lancer: !input app_a_lancer
 
 triggers:
   - trigger: template
@@ -315,12 +496,24 @@ actions:
                   {{ 'Onduleurs :\n' ~ texte_onduleurs if onduleurs else 'Aucun onduleur surveillé' }}
                   Maison : {{ 'occupée' if is_state(presence, 'on') else 'vide' if is_state(presence, 'off') else 'présence inconnue' }}
                   Depuis {{ debut | float | timestamp_custom('%H:%M') }}
-                icone: mdi:flash-alert
-                couleur_led: yellow
-                couleur_accent: "#FF9800"
+                icone: "{{ a_icone }}"
+                couleur_led: "{{ a_couleur_led }}"
+                couleur_accent: "{{ '#%02X%02X%02X' | format(*a_couleur_accent) }}"
+                image_url: "{{ a_image_url }}"
+                sticky: "{{ a_sticky }}"
+                timeout: "{{ a_timeout | int(0) }}"
+                clickaction: "{{ a_clickaction }}"
+                priorite: "{{ priorite }}"
+                visibilite: "{{ visibilite }}"
                 canal: "{{ canal }}"
                 tag: "{{ tag_notif }}"
-                screen_on: "{{ sur_batterie | int > 0 }}"
+                screen_on: "{{ allumer_ecran == 'toujours' or (allumer_ecran == 'batterie' and sur_batterie | int > 0) }}"
+                webview_cible: "{{ webview_cible }}"
+                app_a_lancer: "{{ app_a_lancer }}"
+                action1_id: "{{ bouton1_id if bouton1_titre | trim else '' }}"
+                action1_titre: "{{ bouton1_titre }}"
+                action2_id: "{{ bouton2_id if bouton2_titre | trim else '' }}"
+                action2_titre: "{{ bouton2_titre }}"
 
         # On attend que quelque chose change (module, onduleur ou présence).
         - wait_template: >-
@@ -353,10 +546,17 @@ actions:
       message: >-
         Tous les modules répondent{{ ' et les onduleurs sont sur secteur' if onduleurs }}.
         Durée : {{ ((now().timestamp() - debut | float) / 60) | round(0) | int }} min.
-      icone: mdi:power-plug
-      couleur_accent: "#4CAF50"
+      icone: "{{ r_icone }}"
+      couleur_led: "{{ r_couleur_led }}"
+      couleur_accent: "{{ '#%02X%02X%02X' | format(*r_couleur_accent) }}"
+      image_url: "{{ r_image_url }}"
+      sticky: "{{ r_sticky }}"
+      timeout: "{{ r_timeout | int(0) }}"
+      clickaction: "{{ r_clickaction }}"
+      priorite: "{{ priorite }}"
+      visibilite: "{{ visibilite }}"
+      canal: "{{ canal }}"
       tag: "{{ tag_notif }}-retour"
-      sticky: false
 
 mode: single
 max_exceeded: silent
