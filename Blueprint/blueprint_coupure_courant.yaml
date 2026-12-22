@@ -23,7 +23,7 @@ blueprint:
     ## ⚠️ Important
     La box, le Wi-Fi et la machine Home Assistant doivent être **sur onduleur**, sinon aucune notification ne part. Après l'installation, coupe chaque module une fois pour vérifier.
 
-    📖 [Tuto complet](https://bg-solutions-tech.github.io/Home-Assistant/Automations/tuto_coupure_courant.html) · [Script de notification](https://bg-solutions-tech.github.io/Home-Assistant/scripts/notifications-scripts/tuto_notifications.html) · [Capteur de présence](https://bg-solutions-tech.github.io/Home-Assistant/Entrees/Tuto_capteur_de_presence.html)
+    📖 [Tuto complet](https://bg-solutions-tech.github.io/Home-Assistant/Blueprint/HTML/blueprint_coupure_courant.html) · [Script de notification](https://bg-solutions-tech.github.io/Home-Assistant/scripts/notifications-scripts/tuto_notifications.html) · [Capteur de présence](https://bg-solutions-tech.github.io/Home-Assistant/Entrees/Tuto_capteur_de_presence.html)
   domain: automation
   author: BG-Solutions
   homeassistant:
