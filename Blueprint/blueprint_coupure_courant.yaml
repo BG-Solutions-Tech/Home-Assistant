@@ -1,8 +1,29 @@
 blueprint:
   name: Alerte coupure de courant et onduleurs (BG-Solutions)
-  description: >-
-    Prévient sur mobile quand un module n'a plus de courant ou quand un onduleur
-    passe sur batterie, met la notification à jour, puis annonce le retour du courant.
+  description: |
+    ## ⚡ À quoi ça sert
+    Recevoir une notification sur ton téléphone quand un module (Shelly, prise, interrupteur…) n'a plus de courant ou quand un onduleur passe sur batterie. Elle contient le **nom des modules coupés** et l'**état des onduleurs**.
+
+    ## ⚙️ Comment ça marche
+    1. **Détection :** un module est « coupé » s'il devient indisponible ou si sa tension passe sous le minimum choisi. Un onduleur est « sur batterie » si son code d'état contient `OB`.
+    2. **Attente :** l'alerte part seulement si le problème dure plus que le délai choisi (15 secondes par défaut).
+    3. **Suivi :** la même notification se met à jour à chaque changement.
+    4. **Retour :** quand tous les modules répondent et que les onduleurs sont sur secteur (`OL`), l'alerte s'efface et une autre donne la durée de la coupure.
+
+    ## 🔎 Comprendre le titre reçu
+    - **⚡ Coupure de courant :** un onduleur est sur batterie, la coupure est confirmée.
+    - **🔌 Module(s) sans courant :** aucun onduleur n'est sur batterie. Regarde le disjoncteur, le module ou le Wi-Fi.
+    - **🪫 Batterie faible :** l'onduleur va bientôt s'arrêter.
+    - **❓ Onduleur injoignable :** l'intégration NUT ne répond plus.
+
+    ## ✅ À remplir
+    - **Obligatoire :** au moins un module (section 1) ou un onduleur (section 2), puis la méthode de notification (section 4).
+    - **Facultatif :** tout le reste est déjà réglé.
+
+    ## ⚠️ Important
+    La box, le Wi-Fi et la machine Home Assistant doivent être **sur onduleur**, sinon aucune notification ne part. Après l'installation, coupe chaque module une fois pour vérifier.
+
+    📖 [Tuto complet](https://bg-solutions-tech.github.io/Home-Assistant/Automations/tuto_coupure_courant.html) · [Script de notification](https://bg-solutions-tech.github.io/Home-Assistant/scripts/notifications-scripts/tuto_notifications.html) · [Capteur de présence](https://bg-solutions-tech.github.io/Home-Assistant/Entrees/Tuto_capteur_de_presence.html)
   domain: automation
   author: BG-Solutions
   homeassistant:
@@ -10,6 +31,8 @@ blueprint:
   input:
     s_modules:
       name: 1. Modules à surveiller
+      description: >-
+        Les appareils qui s'éteignent avec le courant. C'est leur nom d'appareil qui apparaît dans la notification.
       icon: mdi:power-plug-off
       input:
         modules:
@@ -39,6 +62,8 @@ blueprint:
             duration: {}
     s_onduleurs:
       name: 2. Onduleurs (NUT)
+      description: >-
+        Facultatif. OL = sur secteur, OB = sur batterie, LB = batterie faible. L'onduleur permet de distinguer une vraie coupure d'un simple disjoncteur.
       icon: mdi:battery-charging-high
       input:
         onduleurs:
@@ -75,6 +100,8 @@ blueprint:
                   integration: nut
     s_presence:
       name: 3. Présence
+      description: >-
+        Affiche si la maison est occupée ou vide. Tu peux aussi n'être prévenu que si elle est vide.
       icon: mdi:home-account
       input:
         presence:
@@ -91,34 +118,68 @@ blueprint:
             boolean: {}
     s_notif:
       name: 4. Notifications
+      description: >-
+        Choisis la méthode : ton script « Notification générique » (envoi par niveau) ou directement ton téléphone, sans aucun script.
       icon: mdi:cellphone-message
-      collapsed: true
       input:
+        mode_notif:
+          name: Méthode de notification
+          default: script
+          selector:
+            select:
+              mode: list
+              options:
+                - label: Script « Notification générique » (par niveau)
+                  value: script
+                - label: Notification mobile normale (téléphone direct)
+                  value: direct
+        telephones:
+          name: Téléphones (méthode directe)
+          description: Les téléphones qui ont l'app Home Assistant. Ignoré avec la méthode script.
+          default: []
+          selector:
+            device:
+              multiple: true
+              filter:
+                - integration: mobile_app
+        telephones_noms:
+          name: Ou noms des téléphones (méthode directe)
+          description: >-
+            La fin de l'action notify.mobile_app_mon_telephone, séparés par des virgules.
+            Utile si un téléphone choisi dans la liste ne reçoit rien.
+            Attention : un nom qui n'existe pas arrête l'automatisation. Vérifie-le dans
+            Outils de développement → Actions.
+          default: ""
+          selector:
+            text: {}
         script_envoi:
-          name: Script d'envoi
+          name: Script d'envoi (méthode script)
           default: script.notification_generique
           selector:
             entity:
               filter:
                 - domain: script
         script_effacer:
-          name: Script d'effacement
+          name: Script d'effacement (méthode script)
           default: script.effacer_notification
           selector:
             entity:
               filter:
                 - domain: script
         niveau_alerte:
-          name: Niveau de l'alerte
+          name: Niveau de l'alerte (méthode script)
           default: critique
-          selector: &niveaux
+          selector:
             select:
               custom_value: true
               options: [information, avertissement, critique, alarme]
         niveau_retour:
-          name: Niveau du retour du courant
+          name: Niveau du retour du courant (méthode script)
           default: information
-          selector: *niveaux
+          selector:
+            select:
+              custom_value: true
+              options: [information, avertissement, critique, alarme]
         canal:
           name: Canal Android
           default: ups
@@ -147,6 +208,8 @@ blueprint:
             select: {options: [{label: Jamais, value: jamais}, {label: Seulement si un onduleur est sur batterie, value: batterie}, {label: Toujours, value: toujours}]}
     s_alerte:
       name: 5. Apparence de l'alerte
+      description: >-
+        Icône, couleurs et image de la notification envoyée pendant la coupure.
       icon: mdi:flash-alert
       collapsed: true
       input:
@@ -197,6 +260,8 @@ blueprint:
             text: {}
     s_retour:
       name: 6. Apparence du retour du courant
+      description: >-
+        Icône, couleurs et image de la notification « Courant rétabli ».
       icon: mdi:power-plug
       collapsed: true
       input:
@@ -247,6 +312,8 @@ blueprint:
             text: {}
     s_boutons:
       name: 7. Boutons et ouverture d'app (alerte)
+      description: >-
+        Les boutons s'affichent sur l'alerte. Pour qu'ils agissent, il faut une 2e automatisation : le tuto la génère.
       icon: mdi:gesture-tap-button
       collapsed: true
       input:
@@ -290,6 +357,8 @@ blueprint:
             text: {}
     s_actions:
       name: 8. Actions en plus
+      description: >-
+        Ce que Home Assistant doit faire en plus, par exemple allumer une lampe de secours ou relancer un appareil.
       icon: mdi:playlist-plus
       collapsed: true
       input:
@@ -316,6 +385,9 @@ trigger_variables:
   niveau_retour: !input niveau_retour
   canal: !input canal
   tag_notif: !input tag_notif
+  mode_notif: !input mode_notif
+  telephones: !input telephones
+  telephones_noms: !input telephones_noms
   priorite: !input priorite
   visibilite: !input visibilite
   allumer_ecran: !input allumer_ecran
@@ -361,16 +433,43 @@ triggers:
 conditions: []
 
 actions:
+  # Méthode directe : liste des actions notify.mobile_app_… à appeler.
+  - variables:
+      liste_tel: >-
+        {% set ns = namespace(l=[]) %}
+        {% for d in telephones %}
+          {% set n = device_attr(d, 'name') %}
+          {% if n %}{% set ns.l = ns.l + [n | slugify] %}{% endif %}
+        {% endfor %}
+        {% for n in (telephones_noms | string).split(',') if n | trim %}
+          {% set ns.l = ns.l + [n | trim | regex_replace('^(notify[.])?(mobile_app_)?', '') | slugify] %}
+        {% endfor %}
+        {{ ns.l | unique | list }}
+
   # Après un redémarrage de HA, on laisse les intégrations se reconnecter.
   - if:
       - condition: trigger
         id: demarrage
     then:
       - delay: "00:02:00"
-      - action: !input script_effacer
-        data:
-          niveau: "{{ niveau_alerte }}"
-          tag: "{{ tag_notif }}"
+      - if:
+          - condition: template
+            value_template: "{{ mode_notif == 'script' }}"
+        then:
+          - action: !input script_effacer
+            data:
+              niveau: "{{ niveau_alerte }}"
+              tag: "{{ tag_notif }}"
+        else:
+          - repeat:
+              for_each: "{{ liste_tel }}"
+              sequence:
+                - action: "notify.mobile_app_{{ repeat.item }}"
+                  data:
+                    message: clear_notification
+                    data:
+                      tag: "{{ tag_notif }}"
+                  continue_on_error: true
 
   - condition: template
     value_template: >-
@@ -482,38 +581,96 @@ actions:
             - condition: template
               value_template: "{{ not seulement_si_absent or not is_state(presence, 'on') }}"
           then:
-            - action: !input script_envoi
-              data:
-                niveau: "{{ niveau_alerte }}"
-                titre: >-
-                  {% if batterie_faible | int > 0 %}🪫 Onduleur : batterie faible
-                  {% elif sur_batterie | int > 0 %}⚡ Coupure de courant
-                  {% elif noms_coupes | count > 0 %}🔌 {{ noms_coupes | count }} module(s) sans courant
-                  {% else %}❓ Onduleur injoignable{% endif %}
-                message: |-
-                  {{ diagnostic | trim }}
-                  Modules coupés : {{ noms_coupes | join(', ') if noms_coupes else 'aucun' }}
-                  {{ 'Onduleurs :\n' ~ texte_onduleurs if onduleurs else 'Aucun onduleur surveillé' }}
-                  Maison : {{ 'occupée' if is_state(presence, 'on') else 'vide' if is_state(presence, 'off') else 'présence inconnue' }}
-                  Depuis {{ debut | float | timestamp_custom('%H:%M') }}
-                icone: "{{ a_icone }}"
-                couleur_led: "{{ a_couleur_led }}"
-                couleur_accent: "{{ '#%02X%02X%02X' | format(*a_couleur_accent) }}"
-                image_url: "{{ a_image_url }}"
-                sticky: "{{ a_sticky }}"
-                timeout: "{{ a_timeout | int(0) }}"
-                clickaction: "{{ a_clickaction }}"
-                priorite: "{{ priorite }}"
-                visibilite: "{{ visibilite }}"
-                canal: "{{ canal }}"
-                tag: "{{ tag_notif }}"
-                screen_on: "{{ allumer_ecran == 'toujours' or (allumer_ecran == 'batterie' and sur_batterie | int > 0) }}"
-                webview_cible: "{{ webview_cible }}"
-                app_a_lancer: "{{ app_a_lancer }}"
-                action1_id: "{{ bouton1_id if bouton1_titre | trim else '' }}"
-                action1_titre: "{{ bouton1_titre }}"
-                action2_id: "{{ bouton2_id if bouton2_titre | trim else '' }}"
-                action2_titre: "{{ bouton2_titre }}"
+            # Contenu de la notification, commun aux deux méthodes.
+            - variables:
+                notif:
+                  titre: >-
+                    {% if batterie_faible | int > 0 %}🪫 Onduleur : batterie faible
+                    {% elif sur_batterie | int > 0 %}⚡ Coupure de courant
+                    {% elif noms_coupes | count > 0 %}🔌 {{ noms_coupes | count }} module(s) sans courant
+                    {% else %}❓ Onduleur injoignable{% endif %}
+                  message: |-
+                    {{ diagnostic | trim }}
+                    Modules coupés : {{ noms_coupes | join(', ') if noms_coupes else 'aucun' }}
+                    {{ 'Onduleurs :\n' ~ texte_onduleurs if onduleurs else 'Aucun onduleur surveillé' }}
+                    Maison : {{ 'occupée' if is_state(presence, 'on') else 'vide' if is_state(presence, 'off') else 'présence inconnue' }}
+                    Depuis {{ debut | float | timestamp_custom('%H:%M') }}
+                  icone: "{{ a_icone }}"
+                  couleur_led: "{{ a_couleur_led }}"
+                  couleur_accent: "{{ '#%02X%02X%02X' | format(*a_couleur_accent) }}"
+                  image_url: "{{ a_image_url }}"
+                  sticky: "{{ a_sticky }}"
+                  timeout: "{{ a_timeout | int(0) }}"
+                  clickaction: "{{ a_clickaction }}"
+                  priorite: "{{ priorite }}"
+                  visibilite: "{{ visibilite }}"
+                  canal: "{{ canal }}"
+                  tag: "{{ tag_notif }}"
+                  screen_on: "{{ allumer_ecran == 'toujours' or (allumer_ecran == 'batterie' and sur_batterie | int > 0) }}"
+                  webview_cible: "{{ webview_cible }}"
+                  app_a_lancer: "{{ app_a_lancer }}"
+                  action1_id: "{{ bouton1_id if bouton1_titre | trim else '' }}"
+                  action1_titre: "{{ bouton1_titre }}"
+                  action2_id: "{{ bouton2_id if bouton2_titre | trim else '' }}"
+                  action2_titre: "{{ bouton2_titre }}"
+            - if:
+                - condition: template
+                  value_template: "{{ mode_notif == 'script' }}"
+              then:
+                - action: !input script_envoi
+                  data: "{{ dict(notif, niveau=niveau_alerte) }}"
+              else:
+                - repeat:
+                    for_each: "{{ liste_tel }}"
+                    sequence:
+                      - if:
+                          - condition: template
+                            value_template: "{{ notif.screen_on }}"
+                        then:
+                          - action: "notify.mobile_app_{{ repeat.item }}"
+                            data:
+                              message: command_screen_on
+                            continue_on_error: true
+                      - if:
+                          - condition: template
+                            value_template: "{{ notif.webview_cible | trim != '' }}"
+                        then:
+                          - action: "notify.mobile_app_{{ repeat.item }}"
+                            data:
+                              message: command_webview
+                              data:
+                                command: "{{ notif.webview_cible }}"
+                            continue_on_error: true
+                      - if:
+                          - condition: template
+                            value_template: "{{ notif.app_a_lancer | trim != '' }}"
+                        then:
+                          - action: "notify.mobile_app_{{ repeat.item }}"
+                            data:
+                              message: command_launch_app
+                              data:
+                                package_name: "{{ notif.app_a_lancer }}"
+                            continue_on_error: true
+                      - action: "notify.mobile_app_{{ repeat.item }}"
+                        data:
+                          title: "{{ notif.titre }}"
+                          message: "{{ notif.message }}"
+                          data: >-
+                            {% set d = {'priority': notif.priorite, 'ttl': 0, 'tag': notif.tag,
+                               'channel': notif.canal, 'sticky': notif.sticky, 'persistent': notif.sticky,
+                               'notification_icon': notif.icone, 'color': notif.couleur_accent,
+                               'ledColor': notif.couleur_led, 'visibility': notif.visibilite} %}
+                            {% if notif.image_url | trim %}{% set d = dict(d, icon_url=notif.image_url) %}{% endif %}
+                            {% if notif.timeout | int(0) > 0 %}{% set d = dict(d, timeout=notif.timeout | int) %}{% endif %}
+                            {% if notif.clickaction | trim %}
+                              {% set d = dict(d, clickAction=notif.clickaction, url=notif.clickaction) %}
+                            {% endif %}
+                            {% set ns = namespace(b=[]) %}
+                            {% if notif.action1_id %}{% set ns.b = ns.b + [{'action': notif.action1_id, 'title': notif.action1_titre}] %}{% endif %}
+                            {% if notif.action2_id %}{% set ns.b = ns.b + [{'action': notif.action2_id, 'title': notif.action2_titre}] %}{% endif %}
+                            {% if ns.b %}{% set d = dict(d, actions=ns.b) %}{% endif %}
+                            {{ d }}
+                        continue_on_error: true
 
         # On attend que quelque chose change (module, onduleur ou présence).
         - wait_template: >-
@@ -533,30 +690,70 @@ actions:
   # Tout est revenu : actions ajoutées dans le formulaire.
   - choose: []
     default: !input actions_retour
-  - action: !input script_effacer
-    data:
-      niveau: "{{ niveau_alerte }}"
-      tag: "{{ tag_notif }}"
+  - if:
+      - condition: template
+        value_template: "{{ mode_notif == 'script' }}"
+    then:
+      - action: !input script_effacer
+        data:
+          niveau: "{{ niveau_alerte }}"
+          tag: "{{ tag_notif }}"
+    else:
+      - repeat:
+          for_each: "{{ liste_tel }}"
+          sequence:
+            - action: "notify.mobile_app_{{ repeat.item }}"
+              data:
+                message: clear_notification
+                data:
+                  tag: "{{ tag_notif }}"
+              continue_on_error: true
   - condition: template
     value_template: "{{ not seulement_si_absent or not is_state(presence, 'on') }}"
-  - action: !input script_envoi
-    data:
-      niveau: "{{ niveau_retour }}"
-      titre: ✅ Courant rétabli
-      message: >-
-        Tous les modules répondent{{ ' et les onduleurs sont sur secteur' if onduleurs }}.
-        Durée : {{ ((now().timestamp() - debut | float) / 60) | round(0) | int }} min.
-      icone: "{{ r_icone }}"
-      couleur_led: "{{ r_couleur_led }}"
-      couleur_accent: "{{ '#%02X%02X%02X' | format(*r_couleur_accent) }}"
-      image_url: "{{ r_image_url }}"
-      sticky: "{{ r_sticky }}"
-      timeout: "{{ r_timeout | int(0) }}"
-      clickaction: "{{ r_clickaction }}"
-      priorite: "{{ priorite }}"
-      visibilite: "{{ visibilite }}"
-      canal: "{{ canal }}"
-      tag: "{{ tag_notif }}-retour"
+  # Contenu de la notification, commun aux deux méthodes.
+  - variables:
+      notif:
+        titre: ✅ Courant rétabli
+        message: >-
+          Tous les modules répondent{{ ' et les onduleurs sont sur secteur' if onduleurs }}.
+          Durée : {{ ((now().timestamp() - debut | float) / 60) | round(0) | int }} min.
+        icone: "{{ r_icone }}"
+        couleur_led: "{{ r_couleur_led }}"
+        couleur_accent: "{{ '#%02X%02X%02X' | format(*r_couleur_accent) }}"
+        image_url: "{{ r_image_url }}"
+        sticky: "{{ r_sticky }}"
+        timeout: "{{ r_timeout | int(0) }}"
+        clickaction: "{{ r_clickaction }}"
+        priorite: "{{ priorite }}"
+        visibilite: "{{ visibilite }}"
+        canal: "{{ canal }}"
+        tag: "{{ tag_notif }}-retour"
+  - if:
+      - condition: template
+        value_template: "{{ mode_notif == 'script' }}"
+    then:
+      - action: !input script_envoi
+        data: "{{ dict(notif, niveau=niveau_retour) }}"
+    else:
+      - repeat:
+          for_each: "{{ liste_tel }}"
+          sequence:
+            - action: "notify.mobile_app_{{ repeat.item }}"
+              data:
+                title: "{{ notif.titre }}"
+                message: "{{ notif.message }}"
+                data: >-
+                  {% set d = {'priority': notif.priorite, 'ttl': 0, 'tag': notif.tag,
+                     'channel': notif.canal, 'sticky': notif.sticky, 'persistent': notif.sticky,
+                     'notification_icon': notif.icone, 'color': notif.couleur_accent,
+                     'ledColor': notif.couleur_led, 'visibility': notif.visibilite} %}
+                  {% if notif.image_url | trim %}{% set d = dict(d, icon_url=notif.image_url) %}{% endif %}
+                  {% if notif.timeout | int(0) > 0 %}{% set d = dict(d, timeout=notif.timeout | int) %}{% endif %}
+                  {% if notif.clickaction | trim %}
+                    {% set d = dict(d, clickAction=notif.clickaction, url=notif.clickaction) %}
+                  {% endif %}
+                  {{ d }}
+              continue_on_error: true
 
 mode: single
 max_exceeded: silent
