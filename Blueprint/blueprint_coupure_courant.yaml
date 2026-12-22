@@ -190,7 +190,7 @@ blueprint:
               options: [information, avertissement, critique, alarme]
         canal:
           name: Canal Android
-          default: ups
+          default: coupure_electricite
           selector:
             text: {}
         tag_notif:
