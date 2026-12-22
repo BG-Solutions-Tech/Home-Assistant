@@ -1,0 +1,362 @@
+blueprint:
+  name: Alerte coupure de courant et onduleurs (BG-Solutions)
+  description: >-
+    Prévient sur mobile quand un module n'a plus de courant ou quand un onduleur
+    passe sur batterie, met la notification à jour, puis annonce le retour du courant.
+  domain: automation
+  author: BG-Solutions
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    s_modules:
+      name: 1. Modules à surveiller
+      icon: mdi:power-plug-off
+      input:
+        modules:
+          name: Modules
+          description: >-
+            Une entité par module : sa tension de préférence, sinon son interrupteur.
+            Ne mets pas de module branché derrière un onduleur.
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: sensor
+                  device_class: voltage
+                - domain: [switch, light, cover]
+        tension_min:
+          name: Tension minimale
+          description: En dessous, le module est considéré comme coupé.
+          default: 100
+          selector:
+            number: {min: 10, max: 220, step: 5, unit_of_measurement: V, mode: slider}
+        delai:
+          name: Délai avant alerte
+          description: Ignore les microcoupures et les petites pertes de Wi-Fi.
+          default: {hours: 0, minutes: 0, seconds: 15}
+          selector:
+            duration: {}
+    s_onduleurs:
+      name: 2. Onduleurs (NUT)
+      icon: mdi:battery-charging-high
+      input:
+        onduleurs:
+          name: Code d'état des onduleurs
+          description: >-
+            Choisis le capteur « Code d'état », celui qui affiche OL ou OB
+            (pas « État », qui affiche une phrase).
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: sensor
+                  integration: nut
+        charges:
+          name: Charge de la batterie (facultatif)
+          description: Un capteur en % par onduleur.
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: sensor
+                  integration: nut
+        autonomies:
+          name: Autonomie de la batterie (facultatif)
+          description: Un capteur de durée par onduleur.
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: sensor
+                  integration: nut
+    s_presence:
+      name: 3. Présence
+      icon: mdi:home-account
+      input:
+        presence:
+          name: Capteur de présence
+          default: binary_sensor.presence_a_la_maison
+          selector:
+            entity:
+              filter:
+                - domain: binary_sensor
+        seulement_si_absent:
+          name: Prévenir seulement si la maison est vide
+          default: false
+          selector:
+            boolean: {}
+    s_notif:
+      name: 4. Notifications
+      icon: mdi:cellphone-message
+      collapsed: true
+      input:
+        script_envoi:
+          name: Script d'envoi
+          default: script.notification_generique
+          selector:
+            entity:
+              filter:
+                - domain: script
+        script_effacer:
+          name: Script d'effacement
+          default: script.effacer_notification
+          selector:
+            entity:
+              filter:
+                - domain: script
+        niveau_alerte:
+          name: Niveau de l'alerte
+          default: critique
+          selector: &niveaux
+            select:
+              custom_value: true
+              options: [information, avertissement, critique, alarme]
+        niveau_retour:
+          name: Niveau du retour du courant
+          default: information
+          selector: *niveaux
+        canal:
+          name: Canal Android
+          default: ups
+          selector:
+            text: {}
+        tag_notif:
+          name: Tag de la notification
+          description: À changer seulement si tu crées plusieurs automatisations avec ce blueprint.
+          default: coupure-courant
+          selector:
+            text: {}
+    s_actions:
+      name: 5. Actions en plus
+      icon: mdi:playlist-plus
+      collapsed: true
+      input:
+        actions_coupure:
+          name: Au début de la coupure
+          default: []
+          selector:
+            action: {}
+        actions_retour:
+          name: Au retour du courant
+          default: []
+          selector:
+            action: {}
+
+trigger_variables:
+  modules: !input modules
+  onduleurs: !input onduleurs
+  charges: !input charges
+  autonomies: !input autonomies
+  tension_min: !input tension_min
+  presence: !input presence
+  seulement_si_absent: !input seulement_si_absent
+  niveau_alerte: !input niveau_alerte
+  niveau_retour: !input niveau_retour
+  canal: !input canal
+  tag_notif: !input tag_notif
+
+triggers:
+  - trigger: template
+    id: coupure
+    value_template: >-
+      {% set ns = namespace(pb=false) %}
+      {% for e in modules %}
+        {% if is_state(e, 'unavailable') or (state_attr(e, 'device_class') == 'voltage'
+              and states(e) | float(230) < tension_min) %}{% set ns.pb = true %}{% endif %}
+      {% endfor %}
+      {% for o in onduleurs %}
+        {% if 'OB' in states(o).split() %}{% set ns.pb = true %}{% endif %}
+      {% endfor %}
+      {{ ns.pb }}
+    for: !input delai
+  - trigger: homeassistant
+    event: start
+    id: demarrage
+
+conditions: []
+
+actions:
+  # Après un redémarrage de HA, on laisse les intégrations se reconnecter.
+  - if:
+      - condition: trigger
+        id: demarrage
+    then:
+      - delay: "00:02:00"
+      - action: !input script_effacer
+        data:
+          niveau: "{{ niveau_alerte }}"
+          tag: "{{ tag_notif }}"
+
+  - condition: template
+    value_template: >-
+      {% set ns = namespace(pb=false) %}
+      {% for e in modules %}
+        {% if is_state(e, 'unavailable') or (state_attr(e, 'device_class') == 'voltage'
+              and states(e) | float(230) < tension_min) %}{% set ns.pb = true %}{% endif %}
+      {% endfor %}
+      {% for o in onduleurs %}
+        {% if 'OB' in states(o).split() %}{% set ns.pb = true %}{% endif %}
+      {% endfor %}
+      {{ ns.pb }}
+
+  - variables:
+      debut: "{{ now().timestamp() }}"
+
+  # Actions ajoutées dans le formulaire (au début de la coupure).
+  - choose: []
+    default: !input actions_coupure
+
+  # Tant qu'un module est coupé ou qu'un onduleur n'est pas revenu sur secteur (OL).
+  - repeat:
+      while:
+        - condition: template
+          value_template: >-
+            {% set ns = namespace(pb=false) %}
+            {% for e in modules %}
+              {% if is_state(e, 'unavailable') or (state_attr(e, 'device_class') == 'voltage'
+                    and states(e) | float(230) < tension_min) %}{% set ns.pb = true %}{% endif %}
+            {% endfor %}
+            {% for o in onduleurs %}
+              {% if 'OL' not in states(o).split() %}{% set ns.pb = true %}{% endif %}
+            {% endfor %}
+            {{ ns.pb }}
+      sequence:
+        - variables:
+            # Photo de la situation : sert à repérer le prochain changement.
+            situation: >-
+              {% set ns = namespace(s='S') %}
+              {% for e in modules %}
+                {% if is_state(e, 'unavailable') or (state_attr(e, 'device_class') == 'voltage'
+                      and states(e) | float(230) < tension_min) %}{% set ns.s = ns.s ~ '|' ~ e %}{% endif %}
+              {% endfor %}
+              {% for o in onduleurs %}
+                {% set c = states(o).split() %}
+                {% set ns.s = ns.s ~ '|' ~ ('OB' in c) ~ ('OL' in c) ~ ('LB' in c) %}
+              {% endfor %}
+              {{ ns.s ~ '|' ~ (seulement_si_absent and is_state(presence, 'on')) }}
+            noms_coupes: >-
+              {% set ns = namespace(l=[]) %}
+              {% for e in modules %}
+                {% if is_state(e, 'unavailable') or (state_attr(e, 'device_class') == 'voltage'
+                      and states(e) | float(230) < tension_min) %}
+                  {% set ns.l = ns.l + [device_attr(e, 'name_by_user') or device_attr(e, 'name')
+                        or state_attr(e, 'friendly_name') or e] %}
+                {% endif %}
+              {% endfor %}
+              {{ ns.l | unique | list }}
+            sur_batterie: >-
+              {% set ns = namespace(n=0) %}
+              {% for o in onduleurs %}
+                {% if 'OB' in states(o).split() %}{% set ns.n = ns.n + 1 %}{% endif %}
+              {% endfor %}
+              {{ ns.n }}
+            batterie_faible: >-
+              {% set ns = namespace(n=0) %}
+              {% for o in onduleurs %}
+                {% if 'LB' in states(o).split() %}{% set ns.n = ns.n + 1 %}{% endif %}
+              {% endfor %}
+              {{ ns.n }}
+            texte_onduleurs: >-
+              {% set codes = {'OL': 'sur secteur', 'OB': 'SUR BATTERIE', 'LB': 'BATTERIE FAIBLE',
+                 'CHRG': 'en charge', 'DISCHRG': 'en décharge', 'RB': 'batterie à remplacer',
+                 'OVER': 'surcharge', 'BYPASS': 'bypass', 'CAL': 'calibration', 'OFF': 'éteint',
+                 'TRIM': 'tension abaissée', 'BOOST': 'tension relevée', 'FSD': 'arrêt forcé'} %}
+              {% set ns = namespace(l=[]) %}
+              {% for o in onduleurs %}
+                {% set nom = device_attr(o, 'name_by_user') or device_attr(o, 'name')
+                   or state_attr(o, 'friendly_name') or o %}
+                {% set brut = states(o) %}
+                {% if brut in ['unavailable', 'unknown'] %}
+                  {% set t = 'injoignable' %}
+                {% else %}
+                  {% set d = namespace(l=[]) %}
+                  {% for c in brut.split() %}{% set d.l = d.l + [codes.get(c, c)] %}{% endfor %}
+                  {% set t = d.l | join(', ') ~ ' (' ~ brut ~ ')' %}
+                  {% set ch = states(charges | select('in', device_entities(device_id(o)) if device_id(o) else []) | first
+                     | default(charges[0] if charges | count == 1 and onduleurs | count == 1 else 'sensor.aucun')) %}
+                  {% if is_number(ch) %}{% set t = t ~ ' · ' ~ ch | float | round(0) | int ~ ' %' %}{% endif %}
+                  {% set ae = autonomies | select('in', device_entities(device_id(o)) if device_id(o) else []) | first
+                     | default(autonomies[0] if autonomies | count == 1 and onduleurs | count == 1 else 'sensor.aucun') %}
+                  {% if is_number(states(ae)) %}
+                    {% set u = state_attr(ae, 'unit_of_measurement') %}
+                    {% set div = {'min': 1, 'h': 1/60}.get(u, 60) %}
+                    {% set t = t ~ ' · ' ~ (states(ae) | float / div) | round(0) | int ~ ' min' %}
+                  {% endif %}
+                {% endif %}
+                {% set ns.l = ns.l + ['• ' ~ nom ~ ' : ' ~ t] %}
+              {% endfor %}
+              {{ ns.l | join('\n') }}
+            diagnostic: >-
+              {% if sur_batterie | int > 0 %}Coupure confirmée par onduleur.
+              {% elif noms_coupes | count == 0 %}Onduleur injoignable : état du courant inconnu.
+              {% elif 'injoignable' in texte_onduleurs %}Onduleur injoignable : coupure à vérifier.
+              {% elif onduleurs | count == 0 %}Disjoncteur, module, Wi-Fi ou coupure générale à vérifier.
+              {% else %}Onduleurs sur secteur : disjoncteur, module ou Wi-Fi à vérifier.{% endif %}
+
+        - if:
+            - condition: template
+              value_template: "{{ not seulement_si_absent or not is_state(presence, 'on') }}"
+          then:
+            - action: !input script_envoi
+              data:
+                niveau: "{{ niveau_alerte }}"
+                titre: >-
+                  {% if batterie_faible | int > 0 %}🪫 Onduleur : batterie faible
+                  {% elif sur_batterie | int > 0 %}⚡ Coupure de courant
+                  {% elif noms_coupes | count > 0 %}🔌 {{ noms_coupes | count }} module(s) sans courant
+                  {% else %}❓ Onduleur injoignable{% endif %}
+                message: |-
+                  {{ diagnostic | trim }}
+                  Modules coupés : {{ noms_coupes | join(', ') if noms_coupes else 'aucun' }}
+                  {{ 'Onduleurs :\n' ~ texte_onduleurs if onduleurs else 'Aucun onduleur surveillé' }}
+                  Maison : {{ 'occupée' if is_state(presence, 'on') else 'vide' if is_state(presence, 'off') else 'présence inconnue' }}
+                  Depuis {{ debut | float | timestamp_custom('%H:%M') }}
+                icone: mdi:flash-alert
+                couleur_led: yellow
+                couleur_accent: "#FF9800"
+                canal: "{{ canal }}"
+                tag: "{{ tag_notif }}"
+                screen_on: "{{ sur_batterie | int > 0 }}"
+
+        # On attend que quelque chose change (module, onduleur ou présence).
+        - wait_template: >-
+            {% set ns = namespace(s='S') %}
+            {% for e in modules %}
+              {% if is_state(e, 'unavailable') or (state_attr(e, 'device_class') == 'voltage'
+                    and states(e) | float(230) < tension_min) %}{% set ns.s = ns.s ~ '|' ~ e %}{% endif %}
+            {% endfor %}
+            {% for o in onduleurs %}
+              {% set c = states(o).split() %}
+              {% set ns.s = ns.s ~ '|' ~ ('OB' in c) ~ ('OL' in c) ~ ('LB' in c) %}
+            {% endfor %}
+            {{ (ns.s ~ '|' ~ (seulement_si_absent and is_state(presence, 'on'))) != situation }}
+        # Regroupe les modules qui tombent ou reviennent en même temps.
+        - delay: "00:00:10"
+
+  # Tout est revenu : actions ajoutées dans le formulaire.
+  - choose: []
+    default: !input actions_retour
+  - action: !input script_effacer
+    data:
+      niveau: "{{ niveau_alerte }}"
+      tag: "{{ tag_notif }}"
+  - condition: template
+    value_template: "{{ not seulement_si_absent or not is_state(presence, 'on') }}"
+  - action: !input script_envoi
+    data:
+      niveau: "{{ niveau_retour }}"
+      titre: ✅ Courant rétabli
+      message: >-
+        Tous les modules répondent{{ ' et les onduleurs sont sur secteur' if onduleurs }}.
+        Durée : {{ ((now().timestamp() - debut | float) / 60) | round(0) | int }} min.
+      icone: mdi:power-plug
+      couleur_accent: "#4CAF50"
+      tag: "{{ tag_notif }}-retour"
+      sticky: false
+
+mode: single
+max_exceeded: silent
