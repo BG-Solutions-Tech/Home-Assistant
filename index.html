@@ -125,6 +125,7 @@
   .helpers{--c:var(--ok);--glow:var(--ok)}
   .automations{--c:var(--warn);--glow:var(--warn)}
   .raspberry{--c:#ff5a7a;--glow:#ff5a7a}
+  .blueprints{--c:#5b8cff;--glow:#5b8cff}
 
   .soon{
     display:flex;align-items:center;justify-content:center;text-align:center;
@@ -195,7 +196,7 @@
 
     <span class="badge reveal" style="animation-delay:.15s"><span class="dot"></span>bg-solutions-tech.github.io</span>
     <h1 class="reveal" style="animation-delay:.2s">Tutos <span>Home Assistant</span></h1>
-    <p class="lead reveal" style="animation-delay:.25s">Scripts, templates, entrées, automations et Raspberry Pi : des tutos prêts à l'emploi pour rendre ta maison plus intelligente. Choisis un tuto et lance-toi.</p>
+    <p class="lead reveal" style="animation-delay:.25s">Scripts, templates, entrées, automations, blueprints et Raspberry Pi : des tutos prêts à l'emploi pour rendre ta maison plus intelligente. Choisis un tuto et lance-toi.</p>
   </header>
 
   <!-- SCRIPTS -->
@@ -286,6 +287,26 @@
         <span class="path">/Automations/tuto_arret_onduleur</span>
       </a>
       <div class="soon">D'autres automations arrivent bientôt…</div>
+    </div>
+  </section>
+
+  <!-- BLUEPRINTS -->
+  <section class="reveal" style="animation-delay:.58s">
+    <div class="sec-head">
+      <div class="sec-ico" style="background:#141f3d;color:#5b8cff">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+      </div>
+      <div><h2>Blueprints</h2><p>Modèles d'automatisation prêts à importer</p></div>
+      <span class="count"></span>
+    </div>
+    <div class="grid">
+      <a class="card blueprints" href="Blueprint/HTML/blueprint_coupure_courant.html">
+        <div class="top"><span class="tag">blueprint</span><span class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg></span></div>
+        <h3>Coupure de courant</h3>
+        <p>Un blueprint pour réagir automatiquement à une coupure de courant et au retour de l'électricité.</p>
+        <span class="path">/Blueprint/HTML/blueprint_coupure_courant</span>
+      </a>
+      <div class="soon">D'autres blueprints arrivent bientôt…</div>
     </div>
   </section>
 
