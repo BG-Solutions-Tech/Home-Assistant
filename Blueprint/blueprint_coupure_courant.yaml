@@ -37,9 +37,17 @@ blueprint:
       input:
         modules:
           name: Modules
-          description: >-
-            Une entité par module : sa tension de préférence, sinon son interrupteur.
-            Ne mets pas de module branché derrière un onduleur.
+          description: |
+            Choisis **une seule entité par module**. Entités autorisées :
+
+            - **Tension** (`sensor` en volts) : coupé si la tension passe sous le minimum **ou** si le capteur est indisponible. C'est le meilleur choix.
+            - **Interrupteur ou prise** (`switch`) : coupé si indisponible.
+            - **Lumière** (`light`) : coupé si indisponible.
+            - **Volet** (`cover`) : coupé si indisponible.
+
+            Un appareil simplement **éteint** (`off`) ou à l'état **inconnu** (`unknown`) n'est pas considéré comme coupé.
+
+            **À ne pas mettre :** la tension d'une pile ou d'une batterie (toujours sous le minimum, donc alerte permanente), ni un module branché derrière un onduleur.
           default: []
           selector:
             entity:
