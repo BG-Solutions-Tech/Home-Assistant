@@ -109,7 +109,7 @@ blueprint:
         duree_min:
           name: Hors ligne depuis au moins
           description: Ignore les appareils qui viennent juste de décrocher.
-          default: {hours: 0, minutes: 10, seconds: 0}
+          default: {hours: 1, minutes: 0, seconds: 0}
           selector:
             duration: {}
         affichage:
@@ -122,6 +122,19 @@ blueprint:
                 - {label: "Appareil, dès qu'une de ses entités est hors ligne", value: appareil}
                 - {label: "Appareil, seulement si toutes ses entités sont hors ligne", value: complet}
                 - {label: Entité, value: entite}
+        zigbee2mqtt:
+          name: Appareils Zigbee2MQTT
+          description: >-
+            Pour qu'un appareil Zigbee passe hors ligne, active d'abord la **disponibilité**
+            (availability) dans les paramètres de Zigbee2MQTT.
+          default: inclure
+          selector:
+            select:
+              mode: list
+              options:
+                - {label: Les surveiller avec les autres, value: inclure}
+                - {label: Ne pas les surveiller, value: exclure}
+                - {label: Surveiller seulement ceux-là, value: seulement}
         inclure_inconnu:
           name: Compter aussi l'état inconnu (unknown)
           description: Souvent normal pour un capteur qui n'a encore rien envoyé.
@@ -454,6 +467,7 @@ variables:
   types: !input types
   duree_min: !input duree_min
   affichage: !input affichage
+  zigbee2mqtt: !input zigbee2mqtt
   inclure_inconnu: !input inclure_inconnu
   exclure_appareils: !input exclure_appareils
   exclure_entites: !input exclure_entites
@@ -545,6 +559,11 @@ actions:
             {% elif exclure_etiquettes and (labels(e) + (labels(d) if d else []))
                   | select('in', exclure_etiquettes) | list %}
               {% set m.ok = false %}
+            {% endif %}
+            {# Zigbee2MQTT identifie ses appareils par « zigbee2mqtt_… » dans l'intégration MQTT. #}
+            {% if m.ok and zigbee2mqtt != 'inclure' %}
+              {% set z2m = 'zigbee2mqtt_' in (device_attr(d, 'identifiers') | string if d else '') %}
+              {% if z2m != (zigbee2mqtt == 'seulement') %}{% set m.ok = false %}{% endif %}
             {% endif %}
             {# Couvre aussi une intégration qui n'a pas démarré. #}
             {% if m.ok and exclure_integrations and config_entry_id(e)
