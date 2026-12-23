@@ -1,0 +1,758 @@
+blueprint:
+  name: Appareils hors ligne (BG-Solutions)
+  description: |
+    ## 📡 À quoi ça sert
+    Recevoir, aux jours et heures de ton choix, la **liste des appareils hors ligne** (état `unavailable`).
+
+    ## ⚙️ Comment ça marche
+    1. **À l'heure choisie**, Home Assistant cherche les entités indisponibles des types cochés.
+    2. **Il retire** tout ce que tu as exclu : appareils, entités, types, intégrations, pièces, étiquettes, mots.
+    3. **Il regroupe** par appareil : un module qui a 10 entités ne fait qu'une ligne.
+    4. **Il envoie** la liste par ton script, sur le mobile, sur Telegram, sur Discord, ou plusieurs à la fois.
+
+    ## ✅ À remplir
+    - **Obligatoire :** la méthode de notification (section 4) et son destinataire.
+    - **Facultatif :** tout le reste est déjà réglé.
+
+    ## 🧪 Tester
+    Ouvre l'automatisation, menu ⋮ → **Exécuter** : l'envoi part tout de suite, sans tenir compte du jour ni des conditions.
+
+    ## ⚠️ Important
+    Après un redémarrage de Home Assistant, la durée « hors ligne depuis » repart de zéro.
+
+    📖 [Script de notification](https://bg-solutions-tech.github.io/Home-Assistant/scripts/notifications-scripts/tuto_notifications.html)
+  domain: automation
+  author: BG-Solutions
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    s_quand:
+      name: 1. Jours et heures
+      icon: mdi:calendar-clock
+      input:
+        heure_1:
+          name: Heure de la notification
+          default: "09:00:00"
+          selector:
+            time: {}
+        heure_2_active:
+          name: Ajouter une 2e heure
+          default: false
+          selector:
+            boolean: {}
+        heure_2:
+          name: 2e heure
+          description: Ignorée si l'option au-dessus est désactivée.
+          default: "19:00:00"
+          selector:
+            time: {}
+        jours:
+          name: Jours
+          default: [mon, tue, wed, thu, fri, sat, sun]
+          selector:
+            select:
+              multiple: true
+              mode: list
+              options:
+                - {label: Lundi, value: mon}
+                - {label: Mardi, value: tue}
+                - {label: Mercredi, value: wed}
+                - {label: Jeudi, value: thu}
+                - {label: Vendredi, value: fri}
+                - {label: Samedi, value: sat}
+                - {label: Dimanche, value: sun}
+        conditions_plus:
+          name: Conditions en plus
+          description: Facultatif. Ex. seulement si quelqu'un est à la maison.
+          default: []
+          selector:
+            condition: {}
+    s_quoi:
+      name: 2. Ce qu'il faut surveiller
+      icon: mdi:lan-disconnect
+      input:
+        types:
+          name: Types à surveiller
+          description: Laisse vide pour surveiller **tous** les types. Tu peux taper un type absent de la liste.
+          default: [light, switch, cover, climate, sensor, binary_sensor, lock, camera, media_player, fan, vacuum]
+          selector:
+            select:
+              multiple: true
+              custom_value: true
+              mode: dropdown
+              options:
+                - {label: "Lumières (light)", value: light}
+                - {label: "Interrupteurs et prises (switch)", value: switch}
+                - {label: "Volets et portails (cover)", value: cover}
+                - {label: "Chauffage et clim (climate)", value: climate}
+                - {label: "Capteurs (sensor)", value: sensor}
+                - {label: "Capteurs binaires (binary_sensor)", value: binary_sensor}
+                - {label: "Serrures (lock)", value: lock}
+                - {label: "Caméras (camera)", value: camera}
+                - {label: "Multimédia (media_player)", value: media_player}
+                - {label: "Ventilateurs (fan)", value: fan}
+                - {label: "Aspirateurs (vacuum)", value: vacuum}
+                - {label: "Alarmes (alarm_control_panel)", value: alarm_control_panel}
+                - {label: "Chauffe-eau (water_heater)", value: water_heater}
+                - {label: "Vannes (valve)", value: valve}
+                - {label: "Sirènes (siren)", value: siren}
+                - {label: "Télécommandes (remote)", value: remote}
+                - {label: "Humidificateurs (humidifier)", value: humidifier}
+                - {label: "Tondeuses (lawn_mower)", value: lawn_mower}
+                - {label: "Réglages numériques (number)", value: number}
+                - {label: "Listes de choix (select)", value: select}
+                - {label: "Suivi d'appareils (device_tracker)", value: device_tracker}
+                - {label: "Boutons (button)", value: button}
+                - {label: "Événements (event)", value: event}
+                - {label: "Mises à jour (update)", value: update}
+                - {label: "Automatisations (automation)", value: automation}
+        duree_min:
+          name: Hors ligne depuis au moins
+          description: Ignore les appareils qui viennent juste de décrocher.
+          default: {hours: 0, minutes: 10, seconds: 0}
+          selector:
+            duration: {}
+        affichage:
+          name: Une ligne par
+          default: appareil
+          selector:
+            select:
+              mode: list
+              options:
+                - {label: "Appareil, dès qu'une de ses entités est hors ligne", value: appareil}
+                - {label: "Appareil, seulement si toutes ses entités sont hors ligne", value: complet}
+                - {label: Entité, value: entite}
+        inclure_inconnu:
+          name: Compter aussi l'état inconnu (unknown)
+          description: Souvent normal pour un capteur qui n'a encore rien envoyé.
+          default: false
+          selector:
+            boolean: {}
+    s_exclure:
+      name: 3. Exclusions
+      description: Tout est facultatif. Une seule règle suffit pour retirer un élément.
+      icon: mdi:filter-remove
+      collapsed: true
+      input:
+        exclure_appareils:
+          name: Appareils à exclure
+          default: []
+          selector:
+            device: {multiple: true}
+        exclure_entites:
+          name: Entités à exclure
+          default: []
+          selector:
+            entity: {multiple: true}
+        exclure_types:
+          name: Types à exclure
+          description: Utile surtout si tu surveilles tous les types.
+          default: [button, event, update, device_tracker]
+          selector:
+            select:
+              multiple: true
+              custom_value: true
+              mode: dropdown
+              options:
+                - {label: "Lumières (light)", value: light}
+                - {label: "Interrupteurs et prises (switch)", value: switch}
+                - {label: "Volets et portails (cover)", value: cover}
+                - {label: "Chauffage et clim (climate)", value: climate}
+                - {label: "Capteurs (sensor)", value: sensor}
+                - {label: "Capteurs binaires (binary_sensor)", value: binary_sensor}
+                - {label: "Serrures (lock)", value: lock}
+                - {label: "Caméras (camera)", value: camera}
+                - {label: "Multimédia (media_player)", value: media_player}
+                - {label: "Ventilateurs (fan)", value: fan}
+                - {label: "Aspirateurs (vacuum)", value: vacuum}
+                - {label: "Alarmes (alarm_control_panel)", value: alarm_control_panel}
+                - {label: "Chauffe-eau (water_heater)", value: water_heater}
+                - {label: "Vannes (valve)", value: valve}
+                - {label: "Sirènes (siren)", value: siren}
+                - {label: "Télécommandes (remote)", value: remote}
+                - {label: "Humidificateurs (humidifier)", value: humidifier}
+                - {label: "Tondeuses (lawn_mower)", value: lawn_mower}
+                - {label: "Réglages numériques (number)", value: number}
+                - {label: "Listes de choix (select)", value: select}
+                - {label: "Suivi d'appareils (device_tracker)", value: device_tracker}
+                - {label: "Boutons (button)", value: button}
+                - {label: "Événements (event)", value: event}
+                - {label: "Mises à jour (update)", value: update}
+                - {label: "Automatisations (automation)", value: automation}
+        exclure_pieces:
+          name: Pièces à exclure
+          default: []
+          selector:
+            area: {multiple: true}
+        exclure_etiquettes:
+          name: Étiquettes à exclure
+          description: Pratique, tu colles une étiquette « ignorer » sur un appareil ou une entité, sans rouvrir ce formulaire.
+          default: []
+          selector:
+            label: {multiple: true}
+        exclure_integrations:
+          name: Intégrations à exclure
+          description: Le nom technique, une par ligne. Ex. mobile_app, cast, synology_dsm
+          default: []
+          selector:
+            text: {multiple: true}
+        exclure_mots:
+          name: Mots à exclure
+          description: Retire tout ce qui contient ce mot dans son nom ou son entity_id. Ex. sapin, _rssi
+          default: []
+          selector:
+            text: {multiple: true}
+        ignorer_masquees:
+          name: Ignorer les entités masquées
+          default: true
+          selector:
+            boolean: {}
+        ignorer_orphelines:
+          name: Ignorer les entités restaurées
+          description: >-
+            Retire les entités que leur intégration n'a pas rechargées depuis le démarrage.
+            Attention, un appareil déjà éteint au démarrage de Home Assistant peut aussi être retiré.
+          default: false
+          selector:
+            boolean: {}
+    s_notif:
+      name: 4. Notifications
+      description: Coche une ou plusieurs méthodes, puis remplis seulement les champs de ces méthodes.
+      icon: mdi:cellphone-message
+      input:
+        methodes:
+          name: Méthodes de notification
+          default: [script]
+          selector:
+            select:
+              multiple: true
+              mode: list
+              options:
+                - {label: Script « Notification générique » (par niveau), value: script}
+                - {label: Notification mobile (téléphone direct), value: mobile}
+                - {label: Telegram, value: telegram}
+                - {label: Discord, value: discord}
+        script_envoi:
+          name: Script d'envoi (script)
+          default: script.notification_generique
+          selector:
+            entity:
+              filter:
+                - domain: script
+        script_effacer:
+          name: Script d'effacement (script)
+          default: script.effacer_notification
+          selector:
+            entity:
+              filter:
+                - domain: script
+        niveau:
+          name: Niveau (script)
+          default: avertissement
+          selector:
+            select:
+              custom_value: true
+              options: [information, avertissement, critique, alarme]
+        telephones:
+          name: Téléphones (mobile)
+          default: []
+          selector:
+            device:
+              multiple: true
+              filter:
+                - integration: mobile_app
+        telephones_noms:
+          name: Ou noms des téléphones (mobile)
+          description: >-
+            La fin de l'action notify.mobile_app_mon_telephone, séparés par des virgules.
+            Utile si un téléphone choisi dans la liste ne reçoit rien.
+          default: ""
+          selector:
+            text: {}
+        telegram_cibles:
+          name: Discussions (Telegram)
+          description: Les entités notify créées par l'intégration Telegram bot.
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: notify
+                  integration: telegram_bot
+        discord_action:
+          name: Action Discord
+          description: Le nom de ton bot dans Outils de développement → Actions. Ex. notify.mon_bot
+          default: ""
+          selector:
+            text: {}
+        discord_salons:
+          name: ID des salons (Discord)
+          description: Séparés par des virgules.
+          default: ""
+          selector:
+            text: {}
+        si_rien:
+          name: Si tout est en ligne
+          default: effacer
+          selector:
+            select:
+              mode: list
+              options:
+                - {label: "Ne rien envoyer, et effacer l'ancienne alerte du téléphone", value: effacer}
+                - {label: Envoyer « Tout est en ligne », value: notifier}
+    s_contenu:
+      name: 5. Contenu du message
+      icon: mdi:text-box-outline
+      collapsed: true
+      input:
+        classement:
+          name: Classer par
+          default: piece
+          selector:
+            select:
+              mode: list
+              options:
+                - {label: Pièce, value: piece}
+                - {label: Type, value: type}
+                - {label: Aucun classement, value: aucun}
+        montrer_duree:
+          name: Afficher depuis combien de temps
+          default: true
+          selector:
+            boolean: {}
+        max_lignes:
+          name: Nombre maximum de lignes
+          description: Au-delà, le message se termine par « … et 12 autres ».
+          default: 20
+          selector:
+            number: {min: 5, max: 50, step: 1, mode: slider}
+    s_apparence:
+      name: 6. Apparence (script et mobile)
+      description: La couleur sert aussi pour Discord.
+      icon: mdi:palette
+      collapsed: true
+      input:
+        icone:
+          name: Icône (mdi)
+          default: mdi:lan-disconnect
+          selector:
+            icon: {}
+        couleur_accent:
+          name: Couleur accent / icône
+          default: [255, 152, 0]
+          selector:
+            color_rgb: {}
+        couleur_led:
+          name: Couleur LED (Android)
+          description: Un code hex est aussi accepté, ex. #FF9800.
+          default: yellow
+          selector:
+            select: {custom_value: true, options: [red, green, blue, yellow, cyan, magenta, teal, navy, olive, lime, silver, gray, black, white]}
+        image_url:
+          name: URL image / logo
+          description: >-
+            Un fichier de /config/www/ s'écrit /local/... Sur Discord, le logo ne s'affiche que
+            si l'adresse est publique et commence par https.
+          default: /local/images/logo/images.png
+          selector:
+            text: {}
+        canal:
+          name: Canal Android
+          default: appareils_hors_ligne
+          selector:
+            text: {}
+        tag_notif:
+          name: Tag de la notification
+          description: À changer si tu crées plusieurs automatisations avec ce blueprint.
+          default: appareils-hors-ligne
+          selector:
+            text: {}
+        priorite:
+          name: Priorité
+          default: high
+          selector:
+            select: {options: [{label: Haute (immédiate), value: high}, {label: Normale, value: normal}]}
+        visibilite:
+          name: Visibilité sur écran verrouillé
+          default: private
+          selector:
+            select: {options: [{label: Contenu visible, value: public}, {label: Contenu masqué, value: private}, {label: Notification invisible, value: secret}]}
+        sticky:
+          name: Notification collante
+          default: false
+          selector:
+            boolean: {}
+        screen_on:
+          name: Allumer l'écran (Android)
+          default: false
+          selector:
+            boolean: {}
+        timeout:
+          name: Effacement automatique
+          description: En secondes. 0 = elle reste affichée.
+          default: 0
+          selector:
+            number: {min: 0, max: 3600, step: 10, unit_of_measurement: s, mode: box}
+        clickaction:
+          name: Page ouverte au clic
+          description: Ex. /dashboard-usage/securites
+          default: ""
+          selector:
+            text: {}
+    s_boutons:
+      name: 7. Boutons et ouverture d'app (script et mobile)
+      description: Pour qu'un bouton agisse, il faut une 2e automatisation qui écoute son identifiant.
+      icon: mdi:gesture-tap-button
+      collapsed: true
+      input:
+        bouton1_titre:
+          name: Bouton 1 - texte
+          description: Laisse vide pour ne pas afficher de bouton.
+          default: ""
+          selector:
+            text: {}
+        bouton1_id:
+          name: Bouton 1 - identifiant
+          default: HORS_LIGNE_BOUTON_1
+          selector:
+            text: {}
+        bouton2_titre:
+          name: Bouton 2 - texte
+          default: ""
+          selector:
+            text: {}
+        bouton2_id:
+          name: Bouton 2 - identifiant
+          default: HORS_LIGNE_BOUTON_2
+          selector:
+            text: {}
+        webview_cible:
+          name: Ouvrir directement une page de l'app
+          default: ""
+          selector:
+            text: {}
+        app_a_lancer:
+          name: Lancer une autre app (Android)
+          description: Nom du package, ex. org.videolan.vlc
+          default: ""
+          selector:
+            text: {}
+    s_actions:
+      name: 8. Actions en plus
+      icon: mdi:playlist-plus
+      collapsed: true
+      input:
+        actions_plus:
+          name: S'il y a des appareils hors ligne
+          description: >-
+            Variables utilisables : hors_ligne (la liste), nombre, notif.titre et notif.message.
+          default: []
+          selector:
+            action: {}
+
+variables:
+  types: !input types
+  duree_min: !input duree_min
+  affichage: !input affichage
+  inclure_inconnu: !input inclure_inconnu
+  exclure_appareils: !input exclure_appareils
+  exclure_entites: !input exclure_entites
+  exclure_types: !input exclure_types
+  exclure_pieces: !input exclure_pieces
+  exclure_etiquettes: !input exclure_etiquettes
+  exclure_integrations: !input exclure_integrations
+  exclure_mots: !input exclure_mots
+  ignorer_masquees: !input ignorer_masquees
+  ignorer_orphelines: !input ignorer_orphelines
+  methodes: !input methodes
+  niveau: !input niveau
+  telephones: !input telephones
+  telephones_noms: !input telephones_noms
+  telegram_cibles: !input telegram_cibles
+  discord_action: !input discord_action
+  discord_salons: !input discord_salons
+  si_rien: !input si_rien
+  classement: !input classement
+  montrer_duree: !input montrer_duree
+  max_lignes: !input max_lignes
+  icone: !input icone
+  couleur_accent: !input couleur_accent
+  couleur_led: !input couleur_led
+  image_url: !input image_url
+  canal: !input canal
+  tag_notif: !input tag_notif
+  priorite: !input priorite
+  visibilite: !input visibilite
+  sticky: !input sticky
+  screen_on: !input screen_on
+  timeout: !input timeout
+  clickaction: !input clickaction
+  bouton1_titre: !input bouton1_titre
+  bouton1_id: !input bouton1_id
+  bouton2_titre: !input bouton2_titre
+  bouton2_id: !input bouton2_id
+  webview_cible: !input webview_cible
+  app_a_lancer: !input app_a_lancer
+
+triggers:
+  - trigger: time
+    at: !input heure_1
+  - trigger: time
+    at: !input heure_2
+    enabled: !input heure_2_active
+
+conditions:
+  - condition: time
+    weekday: !input jours
+  - condition: and
+    conditions: !input conditions_plus
+
+actions:
+  # 1. Recherche : une ligne par appareil (ou par entité), exclusions retirées.
+  - variables:
+      hors_ligne: >-
+        {% set noms_types = {'light': 'Lumières', 'switch': 'Interrupteurs et prises', 'cover': 'Volets et portails',
+           'climate': 'Chauffage et clim', 'lock': 'Serrures', 'camera': 'Caméras', 'media_player': 'Multimédia',
+           'fan': 'Ventilateurs', 'vacuum': 'Aspirateurs', 'alarm_control_panel': 'Alarmes', 'water_heater': 'Chauffe-eau',
+           'valve': 'Vannes', 'siren': 'Sirènes', 'binary_sensor': 'Capteurs binaires', 'sensor': 'Capteurs'} %}
+        {% set etats = ['unavailable', 'unknown'] if inclure_inconnu else ['unavailable'] %}
+        {% set limite = now().timestamp() - timedelta(**duree_min).total_seconds() %}
+        {% set ns = namespace(l=[], vus=[], integ=[]) %}
+        {% for i in exclure_integrations if i | trim %}
+          {% set ns.integ = ns.integ + integration_entities(i | trim) | list %}
+        {% endfor %}
+        {% set trouves = states | selectattr('state', 'in', etats)
+           | rejectattr('domain', 'in', exclure_types)
+           | rejectattr('entity_id', 'in', exclure_entites + ns.integ) | list %}
+        {% if types %}{% set trouves = trouves | selectattr('domain', 'in', types) | list %}{% endif %}
+        {# Les types « parlants » d'abord : un volet avec un capteur est rangé dans les volets. #}
+        {% set ordre = noms_types.keys() | list %}
+        {% set autres = trouves | map(attribute='domain') | unique | reject('in', ordre) | list %}
+        {% for dom in ordre + autres %}
+          {% for s in trouves | selectattr('domain', 'eq', dom) %}
+            {% set e = s.entity_id %}
+            {% set d = device_id(e) %}
+            {% set appareil = (device_attr(d, 'name_by_user') or device_attr(d, 'name')) if d else none %}
+            {% set nom = s.name if affichage == 'entite' or not appareil else appareil %}
+            {% set cle = d if d and affichage != 'entite' else e %}
+            {% set m = namespace(ok=true) %}
+            {% if cle in ns.vus or s.last_changed.timestamp() > limite
+                  or (d and d in exclure_appareils)
+                  or (exclure_pieces and area_id(e) in exclure_pieces)
+                  or (ignorer_masquees and is_hidden_entity(e))
+                  or (ignorer_orphelines and s.attributes.get('restored', false)) %}
+              {% set m.ok = false %}
+            {% elif exclure_etiquettes and (labels(e) + (labels(d) if d else []))
+                  | select('in', exclure_etiquettes) | list %}
+              {% set m.ok = false %}
+            {% endif %}
+            {# Couvre aussi une intégration qui n'a pas démarré. #}
+            {% if m.ok and exclure_integrations and config_entry_id(e)
+                  and config_entry_attr(config_entry_id(e), 'domain') in exclure_integrations | map('trim') | list %}
+              {% set m.ok = false %}
+            {% endif %}
+            {% if m.ok %}
+              {% set texte = (e ~ ' ' ~ s.name ~ ' ' ~ (appareil or '')) | lower %}
+              {% for mot in exclure_mots if mot | trim and mot | trim | lower in texte %}
+                {% set m.ok = false %}
+              {% endfor %}
+            {% endif %}
+            {% if m.ok and affichage == 'complet' and d %}
+              {% for f in device_entities(d)
+                 if f.split('.')[0] not in ['button', 'event', 'update', 'device_tracker', 'scene']
+                 and states(f) not in ['unavailable', 'unknown'] %}
+                {% set m.ok = false %}
+              {% endfor %}
+            {% endif %}
+            {% if m.ok %}
+              {% set ns.vus = ns.vus + [cle] %}
+              {% set ns.l = ns.l + [{'nom': nom | string, 'entite': e, 'type': noms_types.get(dom, dom),
+                 'piece': area_name(e) or 'Sans pièce', 'depuis': s.last_changed.timestamp() | int}] %}
+            {% endif %}
+          {% endfor %}
+        {% endfor %}
+        {{ ns.l }}
+  - variables:
+      nombre: "{{ hors_ligne | count }}"
+
+  # 2. Texte et réglages, communs à toutes les méthodes.
+  - variables:
+      notif:
+        titre: >-
+          {% if nombre == 0 %}✅ Tout est en ligne
+          {% elif affichage == 'entite' %}📡 {{ nombre }} entité{{ 's' if nombre > 1 }} hors ligne
+          {% else %}📡 {{ nombre }} appareil{{ 's' if nombre > 1 }} hors ligne{% endif %}
+        message: >-
+          {% if nombre == 0 %}Aucun appareil surveillé n'est hors ligne.
+          {% else %}
+            {% set ns = namespace(t=[], n=0) %}
+            {% set cle = 'type' if classement == 'type' else 'piece' %}
+            {% set groupes = [('', hors_ligne | sort(attribute='nom'))] if classement == 'aucun'
+               else hors_ligne | sort(attribute='nom') | groupby(cle) %}
+            {% for titre_groupe, lignes in groupes if ns.n < max_lignes | int %}
+              {% if titre_groupe %}{% set ns.t = ns.t + ['▸ ' ~ titre_groupe] %}{% endif %}
+              {% for x in lignes if ns.n < max_lignes | int %}
+                {% set min = ((now().timestamp() - x.depuis) / 60) | int %}
+                {% set duree = min ~ ' min' if min < 60 else (min // 60) ~ ' h' if min < 2880 else (min // 1440) ~ ' j' %}
+                {% set ns.t = ns.t + ['• ' ~ x.nom ~ (' (' ~ duree ~ ')' if montrer_duree else '')] %}
+                {% set ns.n = ns.n + 1 %}
+              {% endfor %}
+            {% endfor %}
+            {% set reste = nombre - ns.n %}
+            {% if reste > 0 %}{% set ns.t = ns.t + ['… et ' ~ reste ~ ' autre' ~ ('s' if reste > 1 else '')] %}{% endif %}
+            {{ ns.t | join('\n') }}
+          {% endif %}
+        icone: "{{ icone if nombre > 0 else 'mdi:check-network' }}"
+        couleur_led: "{{ couleur_led if nombre > 0 else 'green' }}"
+        couleur_accent: "{{ '#%02X%02X%02X' | format(*couleur_accent) if nombre > 0 else '#4CAF50' }}"
+        image_url: "{{ image_url }}"
+        canal: "{{ canal }}"
+        tag: "{{ tag_notif }}"
+        priorite: "{{ priorite }}"
+        visibilite: "{{ visibilite }}"
+        sticky: "{{ sticky }}"
+        screen_on: "{{ screen_on and nombre > 0 }}"
+        timeout: "{{ timeout | int(0) }}"
+        clickaction: "{{ clickaction }}"
+        webview_cible: "{{ webview_cible if nombre > 0 else '' }}"
+        app_a_lancer: "{{ app_a_lancer if nombre > 0 else '' }}"
+        action1_id: "{{ bouton1_id if bouton1_titre | trim and nombre > 0 else '' }}"
+        action1_titre: "{{ bouton1_titre }}"
+        action2_id: "{{ bouton2_id if bouton2_titre | trim and nombre > 0 else '' }}"
+        action2_titre: "{{ bouton2_titre }}"
+      envoyer: "{{ nombre > 0 or si_rien == 'notifier' }}"
+      liste_tel: >-
+        {% set ns = namespace(l=[]) %}
+        {% for d in telephones %}
+          {% set n = device_attr(d, 'name') %}
+          {% if n %}{% set ns.l = ns.l + [n | slugify] %}{% endif %}
+        {% endfor %}
+        {% for n in (telephones_noms | string).split(',') if n | trim %}
+          {% set ns.l = ns.l + [n | trim | regex_replace('^(notify[.])?(mobile_app_)?', '') | slugify] %}
+        {% endfor %}
+        {{ ns.l | unique | list }}
+
+  # 3. Envoi. En parallèle : si une méthode est mal réglée, les autres partent quand même.
+  - parallel:
+      # Script « Notification générique »
+      - if:
+          - condition: template
+            value_template: "{{ 'script' in methodes }}"
+        then:
+          - if:
+              - condition: template
+                value_template: "{{ envoyer }}"
+            then:
+              - action: !input script_envoi
+                data: "{{ dict(notif, niveau=niveau) }}"
+            else:
+              - action: !input script_effacer
+                data:
+                  niveau: "{{ niveau }}"
+                  tag: "{{ tag_notif }}"
+
+      # Notification mobile directe
+      - if:
+          - condition: template
+            value_template: "{{ 'mobile' in methodes }}"
+        then:
+          - repeat:
+              for_each: "{{ liste_tel }}"
+              sequence:
+                - if:
+                    - condition: template
+                      value_template: "{{ envoyer }}"
+                  then:
+                    - if:
+                        - condition: template
+                          value_template: "{{ notif.screen_on }}"
+                      then:
+                        - action: "notify.mobile_app_{{ repeat.item }}"
+                          data:
+                            message: command_screen_on
+                          continue_on_error: true
+                    - if:
+                        - condition: template
+                          value_template: "{{ notif.webview_cible | trim != '' }}"
+                      then:
+                        - action: "notify.mobile_app_{{ repeat.item }}"
+                          data:
+                            message: command_webview
+                            data:
+                              command: "{{ notif.webview_cible }}"
+                          continue_on_error: true
+                    - if:
+                        - condition: template
+                          value_template: "{{ notif.app_a_lancer | trim != '' }}"
+                      then:
+                        - action: "notify.mobile_app_{{ repeat.item }}"
+                          data:
+                            message: command_launch_app
+                            data:
+                              package_name: "{{ notif.app_a_lancer }}"
+                          continue_on_error: true
+                    - action: "notify.mobile_app_{{ repeat.item }}"
+                      data:
+                        title: "{{ notif.titre }}"
+                        message: "{{ notif.message }}"
+                        data: >-
+                          {% set d = {'priority': notif.priorite, 'ttl': 0, 'tag': notif.tag,
+                             'channel': notif.canal, 'sticky': notif.sticky, 'persistent': notif.sticky,
+                             'notification_icon': notif.icone, 'color': notif.couleur_accent,
+                             'ledColor': notif.couleur_led, 'visibility': notif.visibilite} %}
+                          {% if notif.image_url | trim %}{% set d = dict(d, icon_url=notif.image_url) %}{% endif %}
+                          {% if notif.timeout | int(0) > 0 %}{% set d = dict(d, timeout=notif.timeout | int) %}{% endif %}
+                          {% if notif.clickaction | trim %}
+                            {% set d = dict(d, clickAction=notif.clickaction, url=notif.clickaction) %}
+                          {% endif %}
+                          {% set ns = namespace(b=[]) %}
+                          {% if notif.action1_id %}{% set ns.b = ns.b + [{'action': notif.action1_id, 'title': notif.action1_titre}] %}{% endif %}
+                          {% if notif.action2_id %}{% set ns.b = ns.b + [{'action': notif.action2_id, 'title': notif.action2_titre}] %}{% endif %}
+                          {% if ns.b %}{% set d = dict(d, actions=ns.b) %}{% endif %}
+                          {{ d }}
+                      continue_on_error: true
+                  else:
+                    - action: "notify.mobile_app_{{ repeat.item }}"
+                      data:
+                        message: clear_notification
+                        data:
+                          tag: "{{ tag_notif }}"
+                      continue_on_error: true
+
+      # Telegram (texte simple : les _ et * des noms ne cassent pas le message)
+      - if:
+          - condition: template
+            value_template: "{{ 'telegram' in methodes and envoyer and telegram_cibles | count > 0 }}"
+        then:
+          - action: telegram_bot.send_message
+            data:
+              entity_id: "{{ telegram_cibles }}"
+              title: "{{ notif.titre }}"
+              message: "{{ notif.message }}"
+              parse_mode: plain_text
+
+      # Discord (carte avec la couleur choisie)
+      - if:
+          - condition: template
+            value_template: "{{ 'discord' in methodes and envoyer and discord_action | trim != '' }}"
+        then:
+          - action: "notify.{{ discord_action | trim | regex_replace('^notify[.]', '') }}"
+            data:
+              message: "{{ notif.titre }}"
+              target: "{{ (discord_salons | string).split(',') | map('trim') | select | list }}"
+              data: >-
+                {% set c = notif.couleur_accent %}
+                {% set carte = {'description': notif.message, 'color': c[1:] | int(0, 16)} %}
+                {% if notif.image_url.startswith('https://') %}
+                  {% set carte = dict(carte, thumbnail={'url': notif.image_url}) %}
+                {% endif %}
+                {{ {'embed': carte} }}
+
+      # Actions ajoutées dans le formulaire
+      - if:
+          - condition: template
+            value_template: "{{ nombre > 0 }}"
+        then: !input actions_plus
+
+mode: single
+max_exceeded: silent
