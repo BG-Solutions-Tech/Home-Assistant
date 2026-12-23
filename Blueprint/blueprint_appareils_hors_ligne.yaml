@@ -626,6 +626,22 @@ blueprint:
               multiple: true
               filter:
                 - domain: media_player
+        voix_presence:
+          name: Seulement si quelqu'un est à la maison
+          description: Si la maison est vide, l'annonce n'est pas lue. Les notifications partent quand même.
+          default: false
+          selector:
+            boolean: {}
+        voix_capteur:
+          name: Capteur de présence
+          description: >-
+            Celui du [tuto capteur de présence](https://bg-solutions-tech.github.io/Home-Assistant/Entrees/Tuto_capteur_de_presence.html).
+            Ignoré si l'option au-dessus est désactivée.
+          default: binary_sensor.presence_a_la_maison
+          selector:
+            entity:
+              filter:
+                - domain: binary_sensor
 
 variables:
   heure_1: !input heure_1
@@ -694,6 +710,8 @@ variables:
   voix_actif: !input voix_actif
   voix_tts: !input voix_tts
   voix_enceintes: !input voix_enceintes
+  voix_presence: !input voix_presence
+  voix_capteur: !input voix_capteur
   prefixe_ignorer: "HL_IGNORER::{{ tag_notif }}::"
   # resume (heure programmée ou « Exécuter »), alerte, retour ou ignorer.
   genre: "{{ trigger.id if trigger is defined and trigger.id is defined and trigger.id in ['alerte', 'retour', 'ignorer'] else 'resume' }}"
@@ -1245,7 +1263,8 @@ actions:
           - condition: template
             value_template: >-
               {{ voix_actif and genre == 'resume' and envoyer and not bon
-                 and voix_tts | string | length > 0 and voix_enceintes | count > 0 }}
+                 and voix_tts | string | length > 0 and voix_enceintes | count > 0
+                 and (not voix_presence or is_state(voix_capteur, 'on')) }}
         then:
           - action: tts.speak
             target:
