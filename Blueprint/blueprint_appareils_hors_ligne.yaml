@@ -17,6 +17,13 @@ blueprint:
     ## ➕ En option (désactivé au départ)
     Nouveaux signalés en premier, panne générale en une ligne et piles faibles (section 5), alerte immédiate et retour en ligne (9), bouton « Ignorer » (10), rechargement automatique (11), annonce vocale (12).
 
+    ## ✍️ Éviter les erreurs de saisie
+    - **✅** = à écrire comme ça, **❌** = à ne pas écrire.
+    - Un **entity_id** s'écrit en minuscules, sans accent ni espace : `sensor.nas_temperature`.
+    - Quand tu peux **choisir dans la liste**, ne tape pas le nom à la main.
+    - Les durées se lisent **heures : minutes : secondes**.
+    - Ne remplis que les champs des méthodes et des options que tu actives.
+
     ## 🧪 Tester
     Ouvre l'automatisation, menu ⋮ → **Exécuter** : l'envoi part tout de suite, sans tenir compte du jour ni des conditions.
 
@@ -35,6 +42,8 @@ blueprint:
       input:
         heure_1:
           name: Heure de la notification
+          description: |-
+            Heure de Home Assistant, sur 24 h. Ex. **09:00:00** pour 9 h du matin, **21:00:00** pour 9 h du soir.
           default: "09:00:00"
           selector:
             time: {}
@@ -45,12 +54,17 @@ blueprint:
             boolean: {}
         heure_2:
           name: 2e heure
-          description: Ignorée si l'option au-dessus est désactivée.
+          description: |-
+            Ignorée si l'option au-dessus est désactivée.
+
+            ⚠️ Mets une heure **différente** de la première, sinon tu reçois deux fois la notification.
           default: "19:00:00"
           selector:
             time: {}
         jours:
           name: Jours
+          description: |-
+            Coche **au moins un jour**, sinon rien n'est envoyé.
           default: [mon, tue, wed, thu, fri, sat, sun]
           selector:
             select:
@@ -66,7 +80,10 @@ blueprint:
                 - {label: Dimanche, value: sun}
         conditions_plus:
           name: Conditions en plus
-          description: Facultatif. Ex. seulement si quelqu'un est à la maison.
+          description: |-
+            Facultatif. Ex. seulement si quelqu'un est à la maison.
+
+            ⚠️ Toutes les conditions doivent être vraies **à l'heure programmée**, sinon le résumé du jour n'est pas envoyé.
           default: []
           selector:
             condition: {}
@@ -76,7 +93,13 @@ blueprint:
       input:
         types:
           name: Types à surveiller
-          description: Laisse vide pour surveiller **tous** les types. Tu peux taper un type absent de la liste.
+          description: |-
+            Laisse vide pour surveiller **tous** les types.
+
+            Pour un type absent de la liste, tape le début de l'entity_id, **avant le point** :
+
+            - ✅ `lawn_mower`
+            - ❌ `lawn_mower.jardin`, `Tondeuse`
           default: [light, switch, cover, climate, sensor, binary_sensor, lock, camera, media_player, fan, vacuum]
           selector:
             select:
@@ -111,12 +134,18 @@ blueprint:
                 - {label: "Automatisations (automation)", value: automation}
         duree_min:
           name: Hors ligne depuis au moins
-          description: Ignore les appareils qui viennent juste de décrocher.
+          description: |-
+            Ignore les appareils qui viennent juste de décrocher. Format **heures : minutes : secondes**.
+
+            - `1:00:00` = 1 heure
+            - `0:10:00` = 10 minutes
           default: {hours: 1, minutes: 0, seconds: 0}
           selector:
             duration: {}
         affichage:
           name: Une ligne par
+          description: |-
+            Si tu hésites, garde le premier choix. « Entité » peut donner une liste très longue.
           default: appareil
           selector:
             select:
@@ -152,17 +181,24 @@ blueprint:
       input:
         exclure_appareils:
           name: Appareils à exclure
+          description: |-
+            Retire l'appareil **et toutes ses entités**.
           default: []
           selector:
             device: {multiple: true}
         exclure_entites:
           name: Entités à exclure
+          description: |-
+            Retire **seulement** cette entité. Si l'appareil a d'autres entités hors ligne, il reste dans la liste. Pour le retirer en entier, utilise « Appareils à exclure ».
           default: []
           selector:
             entity: {multiple: true}
         exclure_types:
           name: Types à exclure
-          description: Utile surtout si tu surveilles tous les types.
+          description: |-
+            Utile surtout si tu surveilles tous les types.
+
+            ⚠️ Un type choisi ici **et** dans « Types à surveiller » est exclu.
           default: [button, event, update, device_tracker]
           selector:
             select:
@@ -197,6 +233,8 @@ blueprint:
                 - {label: "Automatisations (automation)", value: automation}
         exclure_pieces:
           name: Pièces à exclure
+          description: |-
+            Retire tout ce qui est rangé dans cette pièce. Un appareil sans pièce n'est pas concerné.
           default: []
           selector:
             area: {multiple: true}
@@ -208,13 +246,25 @@ blueprint:
             label: {multiple: true}
         exclure_integrations:
           name: Intégrations à exclure
-          description: Le nom technique, une par ligne. Ex. mobile_app, cast, synology_dsm
+          description: |-
+            Le nom **technique**, en minuscules, **un par ligne**. Tu le trouves dans l'adresse de la page de l'intégration : `…/integration/synology_dsm`.
+
+            - ✅ `synology_dsm`, `mobile_app`, `cast`
+            - ❌ `Synology DSM`, `Google Cast`
+
+
+            ⚠️ `mqtt` retire aussi **tous** les appareils Zigbee2MQTT.
           default: []
           selector:
             text: {multiple: true}
         exclure_mots:
           name: Mots à exclure
-          description: Retire tout ce qui contient ce mot dans son nom ou son entity_id. Ex. sapin, _rssi
+          description: |-
+            Retire tout ce qui contient ce texte dans son nom ou son entity_id. **Un par ligne**, majuscules sans importance, accents importants.
+
+            - ✅ `sapin`, `_rssi`
+            - ❌ `a`, `le` : trop court, presque tout serait retiré
+            - ❌ `sapin, _rssi` sur la même ligne
           default: []
           selector:
             text: {multiple: true}
@@ -238,6 +288,13 @@ blueprint:
       input:
         methodes:
           name: Méthodes de notification
+          description: |-
+            Coche **au moins une** méthode, puis remplis ses champs :
+
+            - **Script** : script d'envoi, script d'effacement et niveau
+            - **Mobile** : téléphones
+            - **Telegram** : discussions
+            - **Discord** : action **et** ID des salons
           default: [script]
           selector:
             select:
@@ -250,6 +307,8 @@ blueprint:
                 - {label: Discord, value: discord}
         script_envoi:
           name: Script d'envoi (script)
+          description: |-
+            Celui du [tuto notifications](https://bg-solutions-tech.github.io/Home-Assistant/scripts/notifications-scripts/tuto_notifications.html), « Notification générique ». Un autre script ne marchera pas, sauf s'il a les mêmes champs.
           default: script.notification_generique
           selector:
             entity:
@@ -257,6 +316,8 @@ blueprint:
                 - domain: script
         script_effacer:
           name: Script d'effacement (script)
+          description: |-
+            « Effacer notification ». Ne remets pas ici le script d'envoi.
           default: script.effacer_notification
           selector:
             entity:
@@ -264,6 +325,11 @@ blueprint:
                 - domain: script
         niveau:
           name: Niveau (script)
+          description: |-
+            Il faut un groupe du même nom, avec au moins un téléphone. Ex. `avertissement` utilise `notify.notif_avertissement`.
+
+            - ✅ `avertissement`
+            - ❌ `notif_avertissement`, `Avertissement`
           default: avertissement
           selector:
             select:
@@ -271,6 +337,8 @@ blueprint:
               options: [information, avertissement, critique, alarme]
         telephones:
           name: Téléphones (mobile)
+          description: |-
+            Seulement pour la méthode **mobile**. Avec le script, les téléphones viennent du groupe.
           default: []
           selector:
             device:
@@ -279,15 +347,21 @@ blueprint:
                 - integration: mobile_app
         telephones_noms:
           name: Ou noms des téléphones (mobile)
-          description: >-
-            La fin de l'action notify.mobile_app_mon_telephone, séparés par des virgules.
-            Utile si un téléphone choisi dans la liste ne reçoit rien.
+          description: |-
+            Utile si un téléphone choisi au-dessus ne reçoit rien. C'est la fin de l'action `notify.mobile_app_…`, visible dans **Outils de développement → Actions**. Sépare par des virgules.
+
+            - ✅ `pixel_8, iphone_marie`
+            - ❌ `Pixel 8 de Marie` si l'action s'appelle `mobile_app_pixel_8`
+
+
+            ⚠️ Un nom faux bloque l'envoi aux téléphones suivants.
           default: ""
           selector:
             text: {}
         telegram_cibles:
           name: Discussions (Telegram)
-          description: Les entités notify créées par l'intégration Telegram bot.
+          description: |-
+            Les entités `notify` créées par l'intégration **Telegram bot**. Liste vide ? L'intégration n'est pas installée, ou aucune discussion n'y est autorisée.
           default: []
           selector:
             entity:
@@ -297,13 +371,21 @@ blueprint:
                   integration: telegram_bot
         discord_action:
           name: Action Discord
-          description: Le nom de ton bot dans Outils de développement → Actions. Ex. notify.mon_bot
+          description: |-
+            Le nom de ton bot dans **Outils de développement → Actions**.
+
+            - ✅ `notify.mon_bot`
+            - ❌ `Mon Bot`, ou l'entité `notify` du bot
           default: ""
           selector:
             text: {}
         discord_salons:
           name: ID des salons (Discord)
-          description: Séparés par des virgules.
+          description: |-
+            Des **chiffres seulement**, séparés par des virgules. Dans Discord : Paramètres → Avancés → Mode développeur, puis clic droit sur le salon → Copier l'identifiant.
+
+            - ✅ `123456789012345678`
+            - ❌ `#general`, ou le lien du salon
           default: ""
           selector:
             text: {}
@@ -354,6 +436,8 @@ blueprint:
             boolean: {}
         panne_min:
           name: Panne générale à partir de
+          description: |-
+            Nombre d'appareils hors ligne dans la **même** intégration. Trop bas, une petite intégration de 2 appareils passe en « panne générale ».
           default: 5
           selector:
             number: {min: 2, max: 50, step: 1, unit_of_measurement: appareils, mode: slider}
@@ -365,6 +449,8 @@ blueprint:
             boolean: {}
         piles_seuil:
           name: Pile faible à partir de
+          description: |-
+            20 % convient à la plupart des piles. Une pile est signalée quand elle est **à ce niveau ou en dessous**.
           default: 20
           selector:
             number: {min: 1, max: 50, step: 1, unit_of_measurement: "%", mode: slider}
@@ -387,6 +473,8 @@ blueprint:
       input:
         icone:
           name: Icône (mdi)
+          description: |-
+            Choisis dans la liste, ou tape un nom qui commence par `mdi:`. Ex. `mdi:lan-disconnect`
           default: mdi:lan-disconnect
           selector:
             icon: {}
@@ -397,26 +485,42 @@ blueprint:
             color_rgb: {}
         couleur_led:
           name: Couleur LED (Android)
-          description: Un code hex est aussi accepté, ex. #FF9800.
+          description: |-
+            Un nom de la liste, ou un code couleur avec le `#`.
+
+            - ✅ `yellow`, `#FF9800`
+            - ❌ `jaune`, `FF9800`
           default: yellow
           selector:
             select: {custom_value: true, options: [red, green, blue, yellow, cyan, magenta, teal, navy, olive, lime, silver, gray, black, white]}
         image_url:
           name: URL image / logo
-          description: >-
-            Un fichier de /config/www/ s'écrit /local/... Sur Discord, le logo ne s'affiche que
-            si l'adresse est publique et commence par https.
+          description: |-
+            Le dossier `/config/www/` s'écrit `/local/`. Majuscules et minuscules comptent.
+
+            - ✅ `/local/images/logo/images.png`
+            - ❌ `/config/www/images/logo/images.png`
+
+
+            Sur Discord, le logo ne s'affiche que si l'adresse est publique et commence par `https://`.
           default: /local/images/logo/images.png
           selector:
             text: {}
         canal:
           name: Canal Android
+          description: |-
+            Un nom simple, sans espace ni accent. Ex. `appareils_hors_ligne`
+
+            ⚠️ Android garde le son du premier envoi : pour le changer, passe par les réglages du téléphone ou change le nom du canal.
           default: appareils_hors_ligne
           selector:
             text: {}
         tag_notif:
           name: Tag de la notification
-          description: À changer si tu crées plusieurs automatisations avec ce blueprint.
+          description: |-
+            Un nom simple, sans espace ni accent. Ex. `appareils-hors-ligne`
+
+            ⚠️ Si tu crées **plusieurs automatisations** avec ce blueprint, donne un tag différent à chacune, sinon leurs notifications se remplacent.
           default: appareils-hors-ligne
           selector:
             text: {}
@@ -442,13 +546,18 @@ blueprint:
             boolean: {}
         timeout:
           name: Effacement automatique
-          description: En secondes. 0 = elle reste affichée.
+          description: |-
+            En **secondes**, 3600 au maximum (1 heure). `0` = elle reste affichée. Ex. `600` = 10 minutes
           default: 0
           selector:
             number: {min: 0, max: 3600, step: 10, unit_of_measurement: s, mode: box}
         clickaction:
           name: Page ouverte au clic
-          description: Ex. /dashboard-usage/securites
+          description: |-
+            La fin de l'adresse de la page, à partir du `/`.
+
+            - ✅ `/dashboard-usage/securites`
+            - ❌ `http://192.168.1.10:8123/dashboard-usage/securites`
           default: ""
           selector:
             text: {}
@@ -466,27 +575,41 @@ blueprint:
             text: {}
         bouton1_id:
           name: Bouton 1 - identifiant
+          description: |-
+            Unique dans toute ton installation, sans espace ni accent. Écris exactement le même dans l'automatisation qui réagit au bouton.
           default: HORS_LIGNE_BOUTON_1
           selector:
             text: {}
         bouton2_titre:
           name: Bouton 2 - texte
+          description: |-
+            Laisse vide pour ne pas afficher de bouton. Remplacé par « Ignorer » si tu actives la section 10.
           default: ""
           selector:
             text: {}
         bouton2_id:
           name: Bouton 2 - identifiant
+          description: |-
+            Différent de celui du bouton 1.
           default: HORS_LIGNE_BOUTON_2
           selector:
             text: {}
         webview_cible:
           name: Ouvrir directement une page de l'app
+          description: |-
+            ⚠️ Ouvre la page **toute seule** à chaque résumé, sans clic. Laisse vide si tu veux seulement une page au clic (section 6).
+
+            - ✅ `/dashboard-usage/securites`
           default: ""
           selector:
             text: {}
         app_a_lancer:
           name: Lancer une autre app (Android)
-          description: Nom du package, ex. org.videolan.vlc
+          description: |-
+            ⚠️ L'app s'ouvre **toute seule** à chaque résumé. Écris le nom du package, pas le nom de l'app.
+
+            - ✅ `org.videolan.vlc`
+            - ❌ `VLC`
           default: ""
           selector:
             text: {}
@@ -512,29 +635,45 @@ blueprint:
       input:
         imm_actif:
           name: Activer l'alerte immédiate
+          description: |-
+            Choisis aussi au moins une entité juste en dessous, sinon rien n'est surveillé.
           default: false
           selector:
             boolean: {}
         imm_entites:
           name: Entités importantes
-          description: Choisis **une seule entité par appareil**.
+          description: |-
+            Choisis **une seule entité par appareil**, sinon tu reçois plusieurs alertes pour la même panne.
+
+            - ✅ une entité qui passe **indisponible** quand l'appareil s'arrête, ex. la température du NAS
+            - ❌ un ping ou un état de connexion : il passe à `off`, pas à indisponible, donc aucune alerte
+
+
+            Pour vérifier : **Outils de développement → États**, appareil éteint.
           default: []
           selector:
             entity: {multiple: true}
         imm_delai:
           name: Hors ligne depuis au moins
-          description: Évite une alerte à chaque petite coupure Wi-Fi ou redémarrage.
+          description: |-
+            Évite une alerte à chaque petite coupure Wi-Fi ou redémarrage. Format **heures : minutes : secondes**.
+
+            - `0:05:00` = 5 minutes
+            - ❌ `5:00:00` = 5 **heures**
           default: {hours: 0, minutes: 5, seconds: 0}
           selector:
             duration: {}
         imm_retour:
           name: Prévenir aussi du retour en ligne
-          description: Sinon, l'alerte est simplement effacée du téléphone au retour.
+          description: |-
+            Sinon, l'alerte est simplement effacée du téléphone au retour. Demande l'alerte immédiate activée.
           default: false
           selector:
             boolean: {}
         imm_niveau:
           name: Niveau (script)
+          description: |-
+            Comme en section 4 : il faut un groupe du même nom. Ex. `critique` utilise `notify.notif_critique`.
           default: critique
           selector:
             select:
@@ -542,6 +681,8 @@ blueprint:
               options: [information, avertissement, critique, alarme]
         imm_canal:
           name: Canal Android
+          description: |-
+            Différent de celui de la section 6, pour lui donner un autre son sur le téléphone. Sans espace ni accent.
           default: appareils_importants
           selector:
             text: {}
@@ -565,12 +706,17 @@ blueprint:
       input:
         ignorer_actif:
           name: Activer le bouton « Ignorer »
-          description: Sur le résumé, il ignore tous les appareils hors ligne de la liste.
+          description: |-
+            Sur le résumé, il ignore **tous** les appareils hors ligne.
+
+            ⚠️ Choisis aussi la liste de tâches juste en dessous, sinon le bouton ne fait rien.
           default: false
           selector:
             boolean: {}
         ignorer_liste:
           name: Liste de tâches
+          description: |-
+            **Obligatoire** si le bouton est activé. Prends une liste réservée à ça, pas ta liste de courses.
           default: ""
           selector:
             entity:
@@ -596,7 +742,14 @@ blueprint:
             boolean: {}
         recharger_integrations:
           name: Intégrations à recharger
-          description: Le nom technique, une par ligne. Ex. shelly, cast. MQTT (donc Zigbee2MQTT) n'est jamais rechargé.
+          description: |-
+            Le nom **technique**, en minuscules, **un par ligne**, comme dans les exclusions.
+
+            - ✅ `shelly`, `cast`
+            - ❌ `Shelly`, `Google Cast`
+
+
+            MQTT (donc Zigbee2MQTT) n'est jamais rechargé.
           default: []
           selector:
             text: {multiple: true}
@@ -608,11 +761,15 @@ blueprint:
       input:
         voix_actif:
           name: Activer l'annonce vocale
+          description: |-
+            Choisis aussi une synthèse vocale et au moins une enceinte, sinon rien n'est lu.
           default: false
           selector:
             boolean: {}
         voix_tts:
           name: Synthèse vocale
+          description: |-
+            **Obligatoire** pour l'annonce. Liste vide ? Installe d'abord une synthèse vocale, ex. Google Translate ou Piper.
           default: ""
           selector:
             entity:
@@ -620,6 +777,8 @@ blueprint:
                 - domain: tts
         voix_enceintes:
           name: Enceintes
+          description: |-
+            **Obligatoire** pour l'annonce. L'enceinte doit être allumée à l'heure du résumé.
           default: []
           selector:
             entity:
