@@ -1,0 +1,393 @@
+# Tableau de bord « Appareils hors ligne et piles » - BG-Solutions
+# Aucune carte à installer. Les seuls réglages sont en haut de chaque carte, entre les lignes « RÉGLAGES ».
+title: Appareils
+views:
+  - title: État des appareils
+    path: appareils
+    icon: mdi:lan-disconnect
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Appareils hors ligne
+            icon: mdi:lan-disconnect
+          - type: markdown
+            grid_options:
+              columns: full
+            content: |-
+              {# ───────────── RÉGLAGES ───────────── #}
+              {% set types = ['light', 'switch', 'cover', 'climate', 'sensor', 'binary_sensor', 'lock', 'camera', 'media_player', 'fan', 'vacuum'] %}
+              {% set minutes_min = 10 %}
+              {% set exclure_appareils = [] %}     {# nom, début du nom ou ID, ex. ['wled'] #}
+              {% set exclure_entites = [] %}       {# ex. ['light.lampe_salon'] #}
+              {% set exclure_noms = [] %}          {# tout nom qui contient ce mot, ex. ['sapin', 'imprimante'] #}
+              {% set exclure_integrations = ['hassio'] %}  {# hassio = les apps, qui ont leur carte. Ex. ['hassio', 'cast'] #}
+              {% set exclure_etiquettes = ['ignorer'] %}
+              {# ──────────────────────────────────── #}
+              {# Champs de la carte « Exclusions ». #}
+              {% set champ = states('input_text.exclure_appareils') %}
+              {% set exclure_appareils = exclure_appareils + ((champ if champ not in ['unknown', 'unavailable'] else '').split(',') | map('trim') | reject('eq', '') | list) %}
+              {% set champ = states('input_text.exclure_entites') %}
+              {% set exclure_entites = exclure_entites + ((champ if champ not in ['unknown', 'unavailable'] else '').split(',') | map('trim') | map('lower') | reject('eq', '') | list) %}
+              {% set champ = states('input_text.exclure_integrations') %}
+              {% set exclure_integrations = exclure_integrations + ((champ if champ not in ['unknown', 'unavailable'] else '').split(',') | map('trim') | map('lower') | map('replace', ' ', '_') | reject('eq', '') | list) %}
+              {% set noms_types = {'light': 'Lumière', 'switch': 'Prise / inter.', 'cover': 'Volet', 'climate': 'Chauffage', 'lock': 'Serrure', 'camera': 'Caméra', 'media_player': 'Multimédia', 'fan': 'Ventilateur', 'vacuum': 'Aspirateur', 'binary_sensor': 'Capteur', 'sensor': 'Capteur'} %}
+              {% set ns = namespace(l=[], vus=[]) %}
+              {% set maintenant = now().timestamp() %}
+              {% set trouves = states | selectattr('state', 'eq', 'unavailable') | selectattr('domain', 'in', types) | list %}
+              {% for dom in noms_types.keys() | list + types | reject('in', noms_types.keys() | list) | list %}
+              {% for s in trouves | selectattr('domain', 'eq', dom) %}
+              {% set e = s.entity_id %}
+              {% set d = device_id(e) %}
+              {% set cle = d or e %}
+              {% set age = maintenant - s.last_changed.timestamp() %}
+              {% if cle not in ns.vus and age >= minutes_min * 60 and not is_hidden_entity(e) %}
+              {% set nom = ((device_attr(d, 'name_by_user') or device_attr(d, 'name')) if d else none) or s.name %}
+              {% set integ = config_entry_attr(config_entry_id(e), 'domain') if config_entry_id(e) else '' %}
+              {% set integ = 'zigbee2mqtt' if d and 'zigbee2mqtt_' in device_attr(d, 'identifiers') | string else integ %}
+              {% set etiq = (labels(e) + (labels(d) if d else [])) | select('in', exclure_etiquettes) | list %}
+              {% set m = namespace(ok=not etiq and e not in exclure_entites and (d or '-') not in exclure_appareils and nom | string | lower not in exclure_appareils | map('lower') | list and integ not in exclure_integrations) %}
+              {% for x in exclure_appareils if ' ' ~ x | lower in ' ' ~ nom | lower %}{% set m.ok = false %}{% endfor %}
+              {% for x in (device_attr(d, 'identifiers') or [] if d else []) if x | first in exclure_integrations %}{% set m.ok = false %}{% endfor %}
+              {% for x in exclure_noms if x | lower in (nom ~ ' ' ~ e) | lower %}{% set m.ok = false %}{% endfor %}
+              {% if m.ok %}
+              {% set p = namespace(pile=false) %}
+              {% for f in (device_entities(d) if d else []) if state_attr(f, 'device_class') == 'battery' %}{% set p.pile = true %}{% endfor %}
+              {% set ns.vus = ns.vus + [cle] %}
+              {% set ns.l = ns.l + [{'nom': nom | string | replace('|', '/') | replace('[', '(') | replace(']', ')'), 'd': d or '', 'type': noms_types.get(dom, dom), 'piece': area_name(e) or 'Sans pièce', 'age': age, 'integ': integ, 'pile': p.pile}] %}
+              {% endif %}
+              {% endif %}
+              {% endfor %}
+              {% endfor %}
+              {% set t = namespace(l=[]) %}
+              {% if not ns.l %}
+              {% set t.l = ['<ha-alert alert-type="success">Tout est en ligne.</ha-alert>'] %}
+              {% else %}
+              {% set n = ns.l | count %}
+              {% set recents = ns.l | selectattr('age', 'lt', 86400) | list | count %}
+              {% set t.l = ['<ha-alert alert-type="error" title="' ~ n ~ ' appareil' ~ ('s' if n > 1) ~ ' hors ligne">' ~ (('dont ' ~ recents ~ ' depuis moins de 24 h') if recents else 'Aucun depuis moins de 24 h') ~ '</ha-alert>', ''] %}
+              {% for i, lignes in ns.l | rejectattr('integ', 'eq', '') | groupby('integ') if lignes | count >= 5 %}
+              {% set t.l = t.l + ['<ha-alert alert-type="warning">' ~ lignes | count ~ ' viennent de **' ~ ('Zigbee2MQTT' if i == 'zigbee2mqtt' else i | replace('_', ' ') | capitalize) ~ '** : vérifie d\'abord cette intégration.</ha-alert>', ''] %}
+              {% endfor %}
+              {% set t.l = t.l + ['| | Appareil | Type | Depuis |', '|:-:|:--|:--|--:|'] %}
+              {% for piece, lignes in ns.l | sort(attribute='nom') | groupby('piece') %}
+              {% set t.l = t.l + ['| | **' ~ piece ~ '** | | |'] %}
+              {% for x in lignes %}
+              {% set mn = (x.age / 60) | int %}
+              {% set duree = mn ~ ' min' if mn < 60 else (mn // 60) ~ ' h' if mn < 2880 else (mn // 1440) ~ ' j' %}
+              {% set rond = '🔴' if x.age >= 86400 else '🟠' if x.age >= 3600 else '🟡' %}
+              {% set lien = '[' ~ x.nom ~ '](/config/devices/device/' ~ x.d ~ ')' if x.d else x.nom %}
+              {% set t.l = t.l + ['| ' ~ rond ~ ' | ' ~ lien ~ (' 🪫' if x.pile else '') ~ ' | ' ~ x.type ~ ' | ' ~ duree ~ ' |'] %}
+              {% endfor %}
+              {% endfor %}
+              {% endif %}
+              {{ t.l | join('\n') }}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Piles et batteries
+            icon: mdi:battery-alert
+          - type: markdown
+            grid_options:
+              columns: full
+            content: |-
+              {# ───────────── RÉGLAGES ───────────── #}
+              {% set faible = 20 %}
+              {% set a_surveiller = 40 %}
+              {% set exclure_appareils = [] %}     {# nom, début du nom ou ID, ex. ['wled'] #}
+              {% set exclure_entites = [] %}       {# ex. ['light.lampe_salon'] #}
+              {% set exclure_noms = [] %}          {# tout nom qui contient ce mot, ex. ['iphone', 'onduleur'] #}
+              {% set exclure_integrations = ['mobile_app', 'icloud'] %}  {# téléphones et tablettes retirés #}
+              {% set exclure_etiquettes = ['ignorer', 'ignorer_pile'] %}
+              {# ──────────────────────────────────── #}
+              {# Champs de la carte « Exclusions ». #}
+              {% set champ = states('input_text.exclure_appareils') %}
+              {% set exclure_appareils = exclure_appareils + ((champ if champ not in ['unknown', 'unavailable'] else '').split(',') | map('trim') | reject('eq', '') | list) %}
+              {% set champ = states('input_text.exclure_entites') %}
+              {% set exclure_entites = exclure_entites + ((champ if champ not in ['unknown', 'unavailable'] else '').split(',') | map('trim') | map('lower') | reject('eq', '') | list) %}
+              {% set champ = states('input_text.exclure_integrations') %}
+              {% set exclure_integrations = exclure_integrations + ((champ if champ not in ['unknown', 'unavailable'] else '').split(',') | map('trim') | map('lower') | map('replace', ' ', '_') | reject('eq', '') | list) %}
+              {% set ns = namespace(l=[], vus=[]) %}
+              {% set mesures = states.sensor | selectattr('attributes.device_class', 'defined') | selectattr('attributes.device_class', 'eq', 'battery') | list %}
+              {% set alertes = states.binary_sensor | selectattr('attributes.device_class', 'defined') | selectattr('attributes.device_class', 'eq', 'battery') | selectattr('state', 'eq', 'on') | list %}
+              {% set v = namespace(l=[]) %}
+              {% for s in mesures if is_number(s.state) %}{% set v.l = v.l + [(s.state | float | round(0), s.entity_id)] %}{% endfor %}
+              {% for s in alertes %}{% set v.l = v.l + [(-1, s.entity_id)] %}{% endfor %}
+              {# Un appareil qui donne un % et une alerte : on garde le %. #}
+              {% for niveau, e in v.l | selectattr(0, 'ge', 0) | sort + v.l | selectattr(0, 'lt', 0) | sort %}
+              {% set d = device_id(e) %}
+              {% set cle = d or e %}
+              {% if cle not in ns.vus and not is_hidden_entity(e) %}
+              {% set nom = ((device_attr(d, 'name_by_user') or device_attr(d, 'name')) if d else none) or state_attr(e, 'friendly_name') or e %}
+              {% set integ = config_entry_attr(config_entry_id(e), 'domain') if config_entry_id(e) else '' %}
+              {% set etiq = (labels(e) + (labels(d) if d else [])) | select('in', exclure_etiquettes) | list %}
+              {% set m = namespace(ok=not etiq and e not in exclure_entites and (d or '-') not in exclure_appareils and nom | string | lower not in exclure_appareils | map('lower') | list and integ not in exclure_integrations) %}
+              {% for x in exclure_appareils if ' ' ~ x | lower in ' ' ~ nom | lower %}{% set m.ok = false %}{% endfor %}
+              {% for x in (device_attr(d, 'identifiers') or [] if d else []) if x | first in exclure_integrations %}{% set m.ok = false %}{% endfor %}
+              {% for x in exclure_noms if x | lower in (nom ~ ' ' ~ e) | lower %}{% set m.ok = false %}{% endfor %}
+              {% if m.ok %}
+              {% set ns.vus = ns.vus + [cle] %}
+              {% set ns.l = ns.l + [{'nom': nom | string | replace('|', '/') | replace('[', '(') | replace(']', ')'), 'd': d or '', 'n': niveau, 'piece': area_name(e) or '-'}] %}
+              {% endif %}
+              {% endif %}
+              {% endfor %}
+              {% macro table(lignes) %}
+              {%- for x in lignes %}
+              {%- set lien = '[' ~ x.nom ~ '](/config/devices/device/' ~ x.d ~ ')' if x.d else x.nom %}
+              {%- set b = [[(x.n / 20) | round(0, 'ceil') | int, 0] | max, 5] | min %}
+              {{- '| ' ~ ('🔴' if x.n <= faible / 2 else '🟠' if x.n <= faible else '🟡' if x.n <= a_surveiller else '🟢') ~ ' | ' ~ lien ~ ' | ' ~ x.piece ~ ' | ' ~ ('faible' if x.n < 0 else '▰' * b ~ '▱' * (5 - b) ~ ' ' ~ x.n | round(0) | int ~ ' %') ~ ' |\n' -}}
+              {%- endfor -%}
+              {% endmacro %}
+              {% set entete = '| | Appareil | Pièce | Niveau |\n|:-:|:--|:--|--:|\n' %}
+              {% set bas = ns.l | selectattr('n', 'le', faible) | sort(attribute='n') | list %}
+              {% set moyen = ns.l | selectattr('n', 'gt', faible) | selectattr('n', 'le', a_surveiller) | sort(attribute='n') | list %}
+              {% set bon = ns.l | selectattr('n', 'gt', a_surveiller) | sort(attribute='n') | list %}
+              {% set nb = bas | count %}
+              {% set t = [] %}
+              {% if not ns.l %}
+              {% set t = ['<ha-alert alert-type="info">Aucune pile trouvée.</ha-alert>'] %}
+              {% elif nb %}
+              {% set t = ['<ha-alert alert-type="error" title="' ~ nb ~ ' pile' ~ ('s' if nb > 1) ~ ' faible' ~ ('s' if nb > 1) ~ '">' ~ faible ~ ' % ou moins : à changer ou à recharger.</ha-alert>', '', entete ~ table(bas) | trim] %}
+              {% else %}
+              {% set t = ['<ha-alert alert-type="success">Aucune pile faible.</ha-alert>'] %}
+              {% endif %}
+              {% if moyen %}{% set t = t + ['', '**Bientôt à changer** (' ~ a_surveiller ~ ' % ou moins)', '', entete ~ table(moyen) | trim] %}{% endif %}
+              {% if bon %}{% set t = t + ['', '<details><summary>Piles en bon état (' ~ bon | count ~ ')</summary>', '', entete ~ table(bon) | trim, '', '</details>'] %}{% endif %}
+              {{ t | join('\n') }}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Modules en erreur
+            icon: mdi:alert-circle-outline
+          - type: markdown
+            grid_options:
+              columns: full
+            content: |-
+              {# ───────────── RÉGLAGES ───────────── #}
+              {% set mots_erreur = ['error', 'erreur', 'fault', 'failed', 'failure', 'problem', 'jammed', 'critical', 'degraded'] %}
+              {% set exclure_appareils = [] %}     {# nom, début du nom ou ID, ex. ['wled'] #}
+              {% set exclure_entites = [] %}       {# ex. ['light.lampe_salon'] #}
+              {% set exclure_noms = [] %}          {# tout nom qui contient ce mot, ex. ['imprimante'] #}
+              {% set exclure_integrations = ['mobile_app'] %}
+              {% set exclure_etiquettes = ['ignorer', 'ignorer_erreur'] %}
+              {# ──────────────────────────────────── #}
+              {# Champs de la carte « Exclusions ». #}
+              {% set champ = states('input_text.exclure_appareils') %}
+              {% set exclure_appareils = exclure_appareils + ((champ if champ not in ['unknown', 'unavailable'] else '').split(',') | map('trim') | reject('eq', '') | list) %}
+              {% set champ = states('input_text.exclure_entites') %}
+              {% set exclure_entites = exclure_entites + ((champ if champ not in ['unknown', 'unavailable'] else '').split(',') | map('trim') | map('lower') | reject('eq', '') | list) %}
+              {% set champ = states('input_text.exclure_integrations') %}
+              {% set exclure_integrations = exclure_integrations + ((champ if champ not in ['unknown', 'unavailable'] else '').split(',') | map('trim') | map('lower') | map('replace', ' ', '_') | reject('eq', '') | list) %}
+              {% set etats_integ = {'setup_error': 'Échec du démarrage', 'setup_retry': 'Ne répond pas, nouvel essai en cours', 'migration_error': 'Échec de la mise à jour', 'failed_unload': 'Échec de l\'arrêt'} %}
+              {% set ns = namespace(integ=[], vus=[], l=[]) %}
+              {% for s in states %}
+              {% set e = s.entity_id %}
+              {% set c = config_entry_id(e) %}
+              {% if c and c not in ns.vus %}
+              {% set ns.vus = ns.vus + [c] %}
+              {% set dom = config_entry_attr(c, 'domain') %}
+              {% set etat = config_entry_attr(c, 'state') %}
+              {% set etat = etat.value if etat.value is defined else etat | string %}
+              {% if etat in etats_integ and dom not in exclure_integrations %}
+              {% set ns.integ = ns.integ + [{'nom': config_entry_attr(c, 'title') | string | replace('|', '/') | replace('[', '(') | replace(']', ')'), 'dom': dom, 'etat': etats_integ[etat]}] %}
+              {% endif %}
+              {% endif %}
+              {% set classe = s.attributes.get('device_class') if s.domain == 'binary_sensor' else '' %}
+              {% set pb = 'Problème signalé' if classe == 'problem' and s.state == 'on'
+                 else 'Déconnecté' if classe == 'connectivity' and s.state == 'off'
+                 else 'Bloqué' if s.state | lower == 'jammed'
+                 else 'Erreur' if s.state | lower in ['error', 'erreur']
+                 else s.state if s.state | lower in mots_erreur else '' %}
+              {% if pb and not is_hidden_entity(e) %}
+              {% set d = device_id(e) %}
+              {% set nom = ((device_attr(d, 'name_by_user') or device_attr(d, 'name')) if d else none) or s.name %}
+              {% set etiq = (labels(e) + (labels(d) if d else [])) | select('in', exclure_etiquettes) | list %}
+              {% set m = namespace(ok=not etiq and e not in exclure_entites and (d or '-') not in exclure_appareils and nom | string | lower not in exclure_appareils | map('lower') | list and (config_entry_attr(c, 'domain') if c else '') not in exclure_integrations) %}
+              {% for x in exclure_appareils if ' ' ~ x | lower in ' ' ~ nom | lower %}{% set m.ok = false %}{% endfor %}
+              {% for x in (device_attr(d, 'identifiers') or [] if d else []) if x | first in exclure_integrations %}{% set m.ok = false %}{% endfor %}
+              {% for x in exclure_noms if x | lower in (nom ~ ' ' ~ e) | lower %}{% set m.ok = false %}{% endfor %}
+              {% if m.ok %}
+              {% set detail = s.name | string if s.name | string != nom | string else '' %}
+              {% set ns.l = ns.l + [{'nom': nom | string | replace('|', '/') | replace('[', '(') | replace(']', ')'), 'd': d or '', 'etat': pb, 'detail': detail | replace('|', '/'), 'age': now().timestamp() - s.last_changed.timestamp()}] %}
+              {% endif %}
+              {% endif %}
+              {% endfor %}
+              {% set t = namespace(l=[]) %}
+              {% set n = ns.integ | count + ns.l | count %}
+              {% if n == 0 %}
+              {% set t.l = ['<ha-alert alert-type="success">Aucun module en erreur.</ha-alert>'] %}
+              {% else %}
+              {% set t.l = ['<ha-alert alert-type="error">' ~ n ~ ' erreur' ~ ('s' if n > 1) ~ ' à vérifier.</ha-alert>'] %}
+              {% endif %}
+              {% if ns.integ %}
+              {% set t.l = t.l + ['', '| | Intégration | État |', '|:-:|:--|:--|'] %}
+              {% for x in ns.integ | sort(attribute='nom') %}
+              {% set t.l = t.l + ['| 🔌 | [' ~ x.nom ~ '](/config/integrations/integration/' ~ x.dom ~ ') | ' ~ x.etat ~ ' |'] %}
+              {% endfor %}
+              {% endif %}
+              {% if ns.l %}
+              {% set t.l = t.l + ['', '| | Module | État | Depuis |', '|:-:|:--|:--|--:|'] %}
+              {% for x in ns.l | sort(attribute='nom') %}
+              {% set mn = (x.age / 60) | int %}
+              {% set duree = mn ~ ' min' if mn < 60 else (mn // 60) ~ ' h' if mn < 2880 else (mn // 1440) ~ ' j' %}
+              {% set lien = '[' ~ x.nom ~ '](/config/devices/device/' ~ x.d ~ ')' if x.d else x.nom %}
+              {% set t.l = t.l + ['| ⚠️ | ' ~ lien ~ ' | ' ~ x.etat ~ (' : ' ~ x.detail if x.detail) ~ ' | ' ~ duree ~ ' |'] %}
+              {% endfor %}
+              {% endif %}
+              {{ t.l | join('\n') }}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Apps en défaut
+            icon: mdi:puzzle-remove-outline
+          - type: markdown
+            grid_options:
+              columns: full
+            content: |-
+              {# ───────────── RÉGLAGES ───────────── #}
+              {% set exclure_appareils = [] %}     {# nom, début du nom ou ID, ex. ['wled'] #}
+              {% set exclure_entites = [] %}       {# ex. ['light.lampe_salon'] #}
+              {% set exclure_noms = [] %}          {# tout nom qui contient ce mot, ex. ['samba', 'terminal'] #}
+              {% set exclure_etiquettes = ['ignorer', 'ignorer_app'] %}
+              {# ──────────────────────────────────── #}
+              {# Champs de la carte « Exclusions ». #}
+              {% set champ = states('input_text.exclure_appareils') %}
+              {% set exclure_appareils = exclure_appareils + ((champ if champ not in ['unknown', 'unavailable'] else '').split(',') | map('trim') | reject('eq', '') | list) %}
+              {% set champ = states('input_text.exclure_entites') %}
+              {% set exclure_entites = exclure_entites + ((champ if champ not in ['unknown', 'unavailable'] else '').split(',') | map('trim') | map('lower') | reject('eq', '') | list) %}
+              {% set ns = namespace(ok=0, l=[], suivies=[], reste=[]) %}
+              {% for s in states.binary_sensor if s.attributes.get('device_class') == 'running' %}
+              {% set e = s.entity_id %}
+              {% set d = device_id(e) %}
+              {% if d and config_entry_id(e) and config_entry_attr(config_entry_id(e), 'domain') == 'hassio' %}
+              {% set nom = (device_attr(d, 'name_by_user') or device_attr(d, 'name') or s.name) | string %}
+              {% set ns.suivies = ns.suivies + [d] %}
+              {% set etiq = (labels(e) + labels(d)) | select('in', exclure_etiquettes) | list %}
+              {% set m = namespace(ok=not etiq and e not in exclure_entites and (d or '-') not in exclure_appareils and nom | string | lower not in exclure_appareils | map('lower') | list) %}
+              {% for x in exclure_appareils if ' ' ~ x | lower in ' ' ~ nom | lower %}{% set m.ok = false %}{% endfor %}
+              {% for x in exclure_noms if x | lower in nom | lower %}{% set m.ok = false %}{% endfor %}
+              {% if m.ok and s.state == 'on' %}{% set ns.ok = ns.ok + 1 %}
+              {% elif m.ok %}
+              {% set ns.l = ns.l + [{'nom': nom | replace('|', '/') | replace('[', '(') | replace(']', ')'), 'd': d, 'etat': 'Arrêtée' if s.state == 'off' else 'État inconnu', 'age': now().timestamp() - s.last_changed.timestamp()}] %}
+              {% endif %}
+              {% endif %}
+              {% endfor %}
+              {# Apps dont le capteur « En cours d'exécution » est encore désactivé. #}
+              {% for s in states.update %}
+              {% set d = device_id(s.entity_id) %}
+              {% if d and d not in ns.suivies and 'hassio/addon/' in device_attr(d, 'configuration_url') | string
+                    and not labels(d) | select('in', exclure_etiquettes) | list and d not in exclure_appareils
+                    and (device_attr(d, 'name_by_user') or device_attr(d, 'name')) | string | lower not in exclure_appareils | map('lower') | list %}
+              {% set ns.reste = ns.reste + [(device_attr(d, 'name_by_user') or device_attr(d, 'name')) | string] %}
+              {% endif %}
+              {% endfor %}
+              {% set n = ns.l | count %}
+              {% set t = namespace(l=[]) %}
+              {% if not ns.suivies %}
+              {% set t.l = ['<ha-alert alert-type="info" title="Aucune app suivie">Active le capteur « En cours d\'exécution » de tes apps : Paramètres → Appareils et services → Entités, affiche les entités désactivées et cherche « exécution ».</ha-alert>'] %}
+              {% elif n %}
+              {% set t.l = ['<ha-alert alert-type="error" title="' ~ n ~ ' app' ~ ('s' if n > 1) ~ ' en défaut">' ~ ns.ok ~ ' en marche</ha-alert>', '', '| | App | État | Depuis |', '|:-:|:--|:--|--:|'] %}
+              {% for x in ns.l | sort(attribute='nom') %}
+              {% set mn = (x.age / 60) | int %}
+              {% set duree = mn ~ ' min' if mn < 60 else (mn // 60) ~ ' h' if mn < 2880 else (mn // 1440) ~ ' j' %}
+              {% set t.l = t.l + ['| 🧩 | [' ~ x.nom ~ '](/config/devices/device/' ~ x.d ~ ') | ' ~ x.etat ~ ' | ' ~ duree ~ ' |'] %}
+              {% endfor %}
+              {% else %}
+              {% set t.l = ['<ha-alert alert-type="success">Toutes les apps suivies sont en marche (' ~ ns.ok ~ ').</ha-alert>'] %}
+              {% endif %}
+              {% if ns.reste %}
+              {% set t.l = t.l + ['', '<details><summary>Apps pas encore suivies (' ~ ns.reste | unique | list | count ~ ')</summary>', '', ns.reste | unique | sort | join(', '), '', '</details>'] %}
+              {% endif %}
+              {{ t.l | join('\n') }}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Exclusions
+            icon: mdi:filter-remove
+          - type: entities
+            grid_options:
+              columns: full
+            entities:
+              - type: conditional
+                conditions:
+                  - entity: input_text.exclure_integrations
+                    state_not: unavailable
+                row:
+                  entity: input_text.exclure_integrations
+                  name: Intégrations
+              - type: conditional
+                conditions:
+                  - entity: input_text.exclure_appareils
+                    state_not: unavailable
+                row:
+                  entity: input_text.exclure_appareils
+                  name: Appareils
+              - type: conditional
+                conditions:
+                  - entity: input_text.exclure_entites
+                    state_not: unavailable
+                row:
+                  entity: input_text.exclure_entites
+                  name: Entités
+          - type: markdown
+            grid_options:
+              columns: full
+            content: |-
+              {% set ns = namespace(manque=[], l=[], noms=[], integ=['zigbee2mqtt'], ids=[]) %}
+              {% for k, n in [('integrations', 'Exclure intégrations'), ('appareils', 'Exclure appareils'), ('entites', 'Exclure entités')] %}
+              {% if states['input_text.exclure_' ~ k] is none %}{% set ns.manque = ns.manque + ['**' ~ n ~ '**'] %}{% endif %}
+              {% endfor %}
+              {% if ns.manque %}
+              <ha-alert alert-type="info" title="Champs à créer">Paramètres → Appareils et services → Entrées → Créer une entrée → Texte, longueur maximale 255. Noms exacts : {{ ns.manque | join(', ') }}.</ha-alert>
+              {% endif %}
+              {% for s in states %}
+              {% set d = device_id(s.entity_id) %}
+              {% set c = config_entry_id(s.entity_id) %}
+              {% if not d %}{% set ns.noms = ns.noms + [s.name | string] %}{% elif d not in ns.ids %}{% set ns.ids = ns.ids + [d] %}{% set ns.noms = ns.noms + [(device_attr(d, 'name_by_user') or device_attr(d, 'name')) | string] %}{% endif %}
+              {% if c %}{% set ns.integ = ns.integ + [config_entry_attr(c, 'domain')] %}{% endif %}
+              {% endfor %}
+              {% for k in ['integrations', 'appareils', 'entites'] %}
+              {% set champ = states('input_text.exclure_' ~ k) %}
+              {% for x in (champ if champ not in ['unknown', 'unavailable'] else '').split(',') | map('trim') | reject('eq', '') %}
+              {% set v = x | lower %}
+              {% if k == 'appareils' %}
+              {% set f = namespace(l=[]) %}
+              {% for nom in ns.noms | unique if ' ' ~ v in ' ' ~ nom | lower %}{% set f.l = f.l + [nom] %}{% endfor %}
+              {% set nb = f.l | count %}
+              {% set ns.l = ns.l + ['- ✅ **' ~ x ~ '** : ' ~ f.l[:3] | join(', ') ~ (' et ' ~ (nb - 3) ~ ' de plus' if nb > 3 else '') if nb or v in ns.ids else '- ❓ **' ~ x ~ '** : aucun appareil avec ce nom'] %}
+              {% elif k == 'integrations' %}
+              {% set ns.l = ns.l + ['- ✅ **' ~ x ~ '** (intégration)' if v | replace(' ', '_') in ns.integ else '- ❓ **' ~ x ~ '** : aucune intégration avec ce nom. Essaie le champ Appareils'] %}
+              {% else %}
+              {% set ns.l = ns.l + ['- ✅ ' ~ x if '.' in v and states[v] is not none else '- ❓ **' ~ x ~ '** : entité introuvable. Écris l\'entity_id complet, ex. light.wled'] %}
+              {% endif %}
+              {% endfor %}
+              {% endfor %}
+              {% if ns.l %}
+              {{ ns.l | join('\n') }}
+              {% elif ns.manque | count < 3 %}
+              Rien n'est exclu. Écris un nom dans un champ, puis appuie sur Entrée.
+              {% endif %}
+
+              Le début du nom suffit pour un appareil : `wled` retire « WLED de Table ». Sépare plusieurs noms par une **virgule**. Ex. `shelly, cast` · `Lampe salon, NAS` · `light.lampe_salon`
+      - type: grid
+        cards:
+          - type: heading
+            heading: Indications
+            icon: mdi:information-outline
+          - type: markdown
+            grid_options:
+              columns: full
+            content: |-
+              | | Hors ligne depuis | Pile |
+              |:-:|:--|:--|
+              | 🟡 | moins de 1 h | bientôt à changer |
+              | 🟠 | 1 h à 24 h | faible |
+              | 🔴 | plus de 24 h | très faible, ou alerte de l'appareil |
+
+              - **🪫 à côté d'un appareil hors ligne :** il fonctionne sur pile. Commence par la changer.
+              - **Clique sur un nom** pour ouvrir la page de l'appareil.
+              - **Retirer un appareil :** écris son nom dans « Exclusions », ou colle-lui l'étiquette **ignorer** (partout), **ignorer pile** (piles seulement), **ignorer erreur** (erreurs seulement) ou **ignorer app** (apps seulement).
+              - **🔌** = une intégration qui ne démarre pas. **⚠️** = un module qui signale un problème ou qui est déconnecté. **🧩** = une app arrêtée.
+              - Après un redémarrage de Home Assistant, les durées repartent de zéro.
